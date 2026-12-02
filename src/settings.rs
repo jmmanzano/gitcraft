@@ -563,7 +563,7 @@ fn card_frame(ui: &Ui, rect: egui::Rect, resp: &egui::Response, chosen: bool, fi
 }
 
 #[cfg(test)]
-mod tests {
+mod wsl_tests {
     use super::Settings;
 
     #[test]

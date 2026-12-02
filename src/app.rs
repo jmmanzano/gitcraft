@@ -19,7 +19,6 @@ use crate::theme::{self, ThemeKind, Tokens};
 use crate::update;
 use crate::vscode;
 
-const MAX_RECENT: usize = 12;
 const TAB_H: f32 = 40.0;
 
 /// Set by `main` when the window was closed maximized: it opens restored and is maximized once
@@ -34,6 +33,7 @@ struct Saved {
     open: Vec<PathBuf>,
     active: usize,
     recent: Vec<PathBuf>,
+    repository_tags: BTreeMap<PathBuf, String>,
     theme: ThemeKind,
     clone_parent: Option<PathBuf>,
     settings: Settings,
@@ -73,6 +73,7 @@ pub struct App {
     tabs: Vec<Tab>,
     active: usize,
     recent: Vec<PathBuf>,
+    repository_tags: BTreeMap<PathBuf, String>,
     theme: ThemeKind,
     clone_parent: Option<PathBuf>,
     error: Option<String>,
@@ -171,6 +172,7 @@ impl App {
             tabs: Vec::new(),
             active: 0,
             recent: saved.recent,
+            repository_tags: saved.repository_tags,
             theme: saved.theme,
             clone_parent: saved.clone_parent,
             settings: saved.settings.clone(),
@@ -263,7 +265,6 @@ impl App {
     fn remember(&mut self, path: &Path) {
         self.recent.retain(|p| p != path);
         self.recent.insert(0, path.to_owned());
-        self.recent.truncate(MAX_RECENT);
     }
 
     fn pick_existing(&mut self, ctx: &egui::Context) {
@@ -873,18 +874,59 @@ impl App {
                         ui.add_space(30.0);
                         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                             ui.label(
-                                RichText::new("RECENT")
+                                RichText::new("REPOSITORIES")
                                     .font(theme::semibold(10.5))
                                     .color(t.text_faint),
                             );
                             ui.add_space(4.0);
                             ui.spacing_mut().item_spacing.y = 2.0;
+                            let mut groups: BTreeMap<Option<String>, Vec<usize>> = BTreeMap::new();
                             for (i, path) in self.recent.iter().enumerate() {
-                                match recent_row(ui, path) {
-                                    Some(RecentClick::Open) => open = Some(path.clone()),
-                                    Some(RecentClick::Forget) => forget = Some(i),
-                                    None => {}
+                                let tags = parse_repository_tags(
+                                    self.repository_tags
+                                        .get(path)
+                                        .map(String::as_str)
+                                        .unwrap_or(""),
+                                );
+                                if tags.is_empty() {
+                                    groups.entry(None).or_default().push(i);
+                                } else {
+                                    for tag in tags {
+                                        groups.entry(Some(tag)).or_default().push(i);
+                                    }
                                 }
+                            }
+                            let known_tags: Vec<String> =
+                                groups.keys().filter_map(Clone::clone).collect();
+                            let untagged = groups.remove(&None);
+                            for (tag, indices) in groups
+                                .into_iter()
+                                .chain(untagged.into_iter().map(|indices| (None, indices)))
+                            {
+                                let title = tag.as_deref().unwrap_or("Untagged");
+                                egui::CollapsingHeader::new(format!(
+                                    "{} ({})",
+                                    title,
+                                    indices.len()
+                                ))
+                                .id_salt(("repository_group", &tag))
+                                .default_open(true)
+                                .show(ui, |ui| {
+                                    for i in indices {
+                                        let path = &self.recent[i];
+                                        let tags =
+                                            self.repository_tags.entry(path.clone()).or_default();
+                                        ui.push_id((&tag, path), |ui| {
+                                            match recent_row(ui, path, tags, &known_tags) {
+                                                Some(RecentClick::Open) => {
+                                                    open = Some(path.clone())
+                                                }
+                                                Some(RecentClick::Forget) => forget = Some(i),
+                                                None => {}
+                                            }
+                                        });
+                                    }
+                                });
                             }
                         });
                     }
@@ -901,7 +943,8 @@ impl App {
             self.open_repo(&path, &ctx);
         }
         if let Some(i) = forget {
-            self.recent.remove(i);
+            let path = self.recent.remove(i);
+            self.repository_tags.remove(&path);
         }
     }
 
@@ -1305,6 +1348,7 @@ impl eframe::App for App {
             open,
             active,
             recent: self.recent.clone(),
+            repository_tags: self.repository_tags.clone(),
             theme: self.theme,
             clone_parent: self.clone_parent.clone(),
             settings: self.settings.clone(),
@@ -1374,7 +1418,22 @@ enum RecentClick {
     Forget,
 }
 
-fn recent_row(ui: &mut Ui, path: &Path) -> Option<RecentClick> {
+fn parse_repository_tags(tags: &str) -> Vec<String> {
+    let mut result = Vec::new();
+    for tag in tags.split(',').map(str::trim).filter(|tag| !tag.is_empty()) {
+        if !result.iter().any(|existing| existing == tag) {
+            result.push(tag.to_owned());
+        }
+    }
+    result
+}
+
+fn recent_row(
+    ui: &mut Ui,
+    path: &Path,
+    tags: &mut String,
+    known_tags: &[String],
+) -> Option<RecentClick> {
     let t = Tokens::get(ui.ctx());
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
     let hovered = resp.hovered();
@@ -1394,7 +1453,7 @@ fn recent_row(ui: &mut Ui, path: &Path) -> Option<RecentClick> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     // Leave room for the remove button; long paths are cut at the row's edge.
-    let p = ui.painter_at(rect.with_max_x(rect.right() - 36.0));
+    let p = ui.painter_at(rect.with_max_x(rect.right() - 70.0));
     p.text(
         pos2(rect.left() + 40.0, y - 8.0),
         Align2::LEFT_CENTER,
@@ -1410,6 +1469,82 @@ fn recent_row(ui: &mut Ui, path: &Path) -> Option<RecentClick> {
         t.text_faint,
     );
     let mut forget = false;
+    {
+        let tag_rect = Rect::from_center_size(pos2(rect.right() - 48.0, y), vec2(24.0, 24.0));
+        let tag_button = ui
+            .interact(tag_rect, resp.id.with("tags"), Sense::click())
+            .on_hover_text("Edit tags");
+        icons::paint(ui, tag_rect.shrink(4.0), "tag", 14.0, t.text_faint);
+        let draft_id = resp.id.with("tags-draft");
+        let query_id = resp.id.with("tags-query");
+        if tag_button.clicked() {
+            ui.data_mut(|d| {
+                d.insert_temp(draft_id, parse_repository_tags(tags));
+                d.insert_temp(query_id, String::new());
+            });
+        }
+        egui::Popup::menu(&tag_button)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                ui.label("Tags");
+                let mut draft = ui
+                    .data(|d| d.get_temp::<Vec<String>>(draft_id))
+                    .unwrap_or_else(|| parse_repository_tags(tags));
+                let mut query = ui
+                    .data(|d| d.get_temp::<String>(query_id))
+                    .unwrap_or_default();
+                let mut remove = None;
+                for (i, tag) in draft.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        ui.label(tag);
+                        if ui.small_button("×").on_hover_text("Remove tag").clicked() {
+                            remove = Some(i);
+                        }
+                    });
+                }
+                if let Some(i) = remove {
+                    draft.remove(i);
+                }
+                ui.add(egui::TextEdit::singleline(&mut query).hint_text("Find or add a tag"));
+                let needle = query.trim().to_lowercase();
+                let suggestions: Vec<_> = known_tags
+                    .iter()
+                    .filter(|tag| !draft.contains(tag) && tag.to_lowercase().contains(&needle))
+                    .cloned()
+                    .collect();
+                egui::ScrollArea::vertical()
+                    .max_height(150.0)
+                    .show(ui, |ui| {
+                        for tag in suggestions {
+                            if ui.selectable_label(false, &tag).clicked() {
+                                draft.push(tag);
+                                query.clear();
+                            }
+                        }
+                    });
+                let new_tag = query.trim();
+                if !new_tag.is_empty()
+                    && !known_tags
+                        .iter()
+                        .any(|tag| tag.eq_ignore_ascii_case(new_tag))
+                    && !draft.iter().any(|tag| tag.eq_ignore_ascii_case(new_tag))
+                    && !new_tag.contains(',')
+                {
+                    if ui.button(format!("Add ‘{new_tag}’")).clicked() {
+                        draft.push(new_tag.to_owned());
+                        query.clear();
+                    }
+                }
+                if ui.button("Save tags").clicked() {
+                    *tags = draft.join(", ");
+                    ui.close();
+                }
+                ui.data_mut(|d| {
+                    d.insert_temp(draft_id, draft);
+                    d.insert_temp(query_id, query);
+                });
+            });
+    }
     if hovered || ui.rect_contains_pointer(rect) {
         let x_rect = Rect::from_center_size(pos2(rect.right() - 18.0, y), vec2(20.0, 20.0));
         let x = ui
@@ -1872,8 +2007,24 @@ fn notify(text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Saved, fuzzy, window_icon};
+    use super::{Saved, fuzzy, parse_repository_tags, window_icon};
     use crate::tab_look::{TabColor, TabLook};
+
+    #[test]
+    fn repository_tags_ignore_empty_and_duplicate_values() {
+        assert_eq!(
+            parse_repository_tags(" work, personal, work, ,"),
+            vec!["work", "personal"]
+        );
+    }
+
+    #[test]
+    fn older_saved_state_keeps_repositories_without_tags() -> Result<(), serde_json::Error> {
+        let saved: Saved = serde_json::from_str(r#"{"recent":["/tmp/repo"]}"#)?;
+        assert_eq!(saved.recent.len(), 1);
+        assert!(saved.repository_tags.is_empty());
+        Ok(())
+    }
 
     /// A storage that keeps strings in memory, as eframe's own does on disk.
     #[derive(Default)]
