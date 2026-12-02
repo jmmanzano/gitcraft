@@ -39,7 +39,7 @@ pub fn panel_header(ui: &mut Ui, title: &str, add_buttons: impl FnOnce(&mut Ui))
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, t.tab_strip);
     let font = theme::semibold(11.5);
-    let galley = painter.layout_no_wrap(title.to_owned(), font, t.text);
+    let galley = painter.layout_no_wrap(crate::i18n::tr(title).to_owned(), font, t.text);
     let tab = Rect::from_min_size(
         pos2(rect.left() + 4.0, rect.top() + 4.0),
         vec2(galley.size().x + 24.0, rect.height() - 4.0),
@@ -129,7 +129,7 @@ pub fn section_with_button(
     painter.text(
         pos2(rect.left() + 46.0, y),
         Align2::LEFT_CENTER,
-        title,
+        crate::i18n::tr(title),
         theme::semibold(11.5),
         t.text_dim,
     );
@@ -347,6 +347,7 @@ pub fn file_row_in(
 
 /// A primary (accent-filled) button.
 pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool, width: f32) -> Response {
+    let text = crate::i18n::tr(text);
     let t = Tokens::get(ui.ctx());
     let fill = if enabled { t.accent } else { t.hover };
     let text_color = if enabled { t.accent_text } else { t.text_faint };
@@ -465,7 +466,7 @@ pub fn terminal_tabs(
             Rect::from_center_size(pos2(rect.right() - 11.0, rect.center().y), vec2(16.0, 16.0));
         let x = ui
             .interact(x_rect, resp.id.with("close"), Sense::click())
-            .on_hover_text("Close (ends the shell)");
+            .on_hover_text(crate::i18n::tr("Close (ends the shell)"));
         if x.hovered() {
             ui.painter().rect_filled(x_rect, t.radius_sm, t.pressed);
         }
@@ -533,19 +534,19 @@ pub fn file_menu(
         .style(crate::theme::menu_style)
         .show(|ui| {
             let rel = std::path::PathBuf::from(path);
-            if ui.button("Open file").clicked() {
+            if ui.button(crate::i18n::tr("Open file")).clicked() {
                 acts.push(Action::OpenPath(rel.clone()));
             }
-            if ui.button("Open in editor").clicked() {
+            if ui.button(crate::i18n::tr("Open in editor")).clicked() {
                 acts.push(Action::OpenInEditor(rel.clone()));
             }
-            if ui.button(super::reveal_label()).clicked() {
+            if ui.button(crate::i18n::tr(super::reveal_label())).clicked() {
                 acts.push(Action::OpenPath(
                     rel.parent().map(|p| p.to_path_buf()).unwrap_or_default(),
                 ));
             }
             ui.separator();
-            if ui.button("File history").clicked() {
+            if ui.button(crate::i18n::tr("File history")).clicked() {
                 acts.push(Action::FileView {
                     path: path.to_owned(),
                     rev: rev.map(str::to_owned),
@@ -560,7 +561,7 @@ pub fn file_menu(
                 });
             }
             if ignorable {
-                ui.menu_button("Ignore", |ui| {
+                ui.menu_button(crate::i18n::tr("Ignore"), |ui| {
                     for (label, pattern, untrack) in ignore_patterns(path) {
                         if ui.button(label).clicked() {
                             acts.push(Action::Ignore {
@@ -572,7 +573,7 @@ pub fn file_menu(
                 });
             }
             ui.separator();
-            if ui.button("Copy path").clicked() {
+            if ui.button(crate::i18n::tr("Copy path")).clicked() {
                 ui.ctx().copy_text(path.to_owned());
             }
         });

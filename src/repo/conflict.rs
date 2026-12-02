@@ -257,7 +257,7 @@ impl RepoTab {
                             idle && left == 0,
                             0.0,
                         )
-                        .on_disabled_hover_text("Resolve every conflict first")
+                        .on_disabled_hover_text(crate::i18n::tr("Resolve every conflict first"))
                         .clicked()
                         {
                             acts.push(Action::SaveConflict);
@@ -273,8 +273,8 @@ impl RepoTab {
                             ("Use mine", mine, "Keep your version of the whole file"),
                         ] {
                             if ui
-                                .add_enabled(idle, egui::Button::new(label))
-                                .on_hover_text(tip)
+                                .add_enabled(idle, egui::Button::new(crate::i18n::tr(label)))
+                                .on_hover_text(crate::i18n::tr(tip))
                                 .clicked()
                             {
                                 acts.push(Action::Ops {
@@ -304,13 +304,20 @@ impl RepoTab {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("RESULT")
+                        RichText::new(crate::i18n::tr("RESULT"))
                             .font(theme::semibold(10.5))
                             .color(t.text_faint),
                     );
                     if ed.manual {
-                        ui.label(RichText::new("edited by hand").color(t.warning).small());
-                        if ui.small_button("Back to choices").clicked() {
+                        ui.label(
+                            RichText::new(crate::i18n::tr("edited by hand"))
+                                .color(t.warning)
+                                .small(),
+                        );
+                        if ui
+                            .small_button(crate::i18n::tr("Back to choices"))
+                            .clicked()
+                        {
                             ed.manual = false;
                             ed.result = render(
                                 &ed.segments,
@@ -366,9 +373,9 @@ impl RepoTab {
                                 ] {
                                     let on = chosen == Some(choice);
                                     let text = if on {
-                                        RichText::new(label).color(t.accent_text)
+                                        RichText::new(crate::i18n::tr(label)).color(t.accent_text)
                                     } else {
-                                        RichText::new(label)
+                                        RichText::new(crate::i18n::tr(label))
                                     };
                                     let b = egui::Button::new(text).fill(if on {
                                         t.accent

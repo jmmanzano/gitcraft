@@ -9,6 +9,7 @@ mod desktop_integration;
 mod forge;
 mod git;
 mod graph;
+mod i18n;
 mod icons;
 mod manual;
 mod repo;

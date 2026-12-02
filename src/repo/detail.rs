@@ -80,7 +80,7 @@ impl RepoTab {
                 if self.selected.is_some() {
                     ui.spinner();
                 } else {
-                    ui.label(RichText::new("Select a commit").color(t.text_dim));
+                    ui.label(RichText::new(crate::i18n::tr("Select a commit")).color(t.text_dim));
                 }
             });
             return;
@@ -142,10 +142,10 @@ impl RepoTab {
                                     .sense(sense),
                                 );
                                 let mut clicked = if editable {
-                                    summary.on_hover_text("Double-click to edit the message")
+                                    summary.on_hover_text(crate::i18n::tr("Double-click to edit the message"))
                                 } else if detail.in_head && detail.merges_after {
                                     summary.on_hover_text(
-                                        "Merges came after this commit: editing its message would flatten them",
+                                        crate::i18n::tr("Merges came after this commit: editing its message would flatten them"),
                                     )
                                 } else {
                                     summary
@@ -224,11 +224,11 @@ impl RepoTab {
                                 ui.end_row();
                                 if !detail.parents.is_empty() {
                                     ui.label(
-                                        RichText::new(if detail.parents.len() > 1 {
+                                        RichText::new(crate::i18n::tr(if detail.parents.len() > 1 {
                                             "Parents"
                                         } else {
                                             "Parent"
-                                        })
+                                        }))
                                         .color(t.text_faint),
                                     );
                                     ui.horizontal_wrapped(|ui| {
@@ -252,7 +252,7 @@ impl RepoTab {
                 ui.horizontal(|ui| {
                     for (snapshot, label) in [(false, "Changed files"), (true, "All files")] {
                         let on = snapshot_tab == snapshot;
-                        let response = ui.selectable_label(on, label);
+                        let response = ui.selectable_label(on, crate::i18n::tr(label));
                         if on { widgets::active_underline(ui, response.rect, t.accent); }
                         if response.clicked() { snapshot_tab = snapshot; }
                     }
@@ -262,13 +262,13 @@ impl RepoTab {
                     match &detail.snapshot_files {
                         Ok(files) => {
                             ui.add(egui::TextEdit::singleline(&mut snapshot_filter)
-                                .hint_text("Search file names")
+                                .hint_text(crate::i18n::tr("Search file names"))
                                 .desired_width(ui.available_width()));
                             let filter = snapshot_filter.to_lowercase();
                             let matching: Vec<_> = files.iter().filter(|file| filename_matches(&file.path, &filter)).collect();
-                            ui.label(RichText::new(format!("{} files", matching.len())).color(t.text_dim));
+                            ui.label(RichText::new(if crate::i18n::is_spanish() { format!("{} archivos", matching.len()) } else { format!("{} files", matching.len()) }).color(t.text_dim));
                             if matching.is_empty() && !filter.is_empty() {
-                                ui.label(RichText::new("No matching files").color(t.text_dim));
+                                ui.label(RichText::new(crate::i18n::tr("No matching files")).color(t.text_dim));
                             }
                             let tree = FileTree::from_files(matching);
                             self.file_tree(ui, acts, &tree, "", 0, Some(&detail.hash), !filter.is_empty(), &|path| DiffKey::Commit { hash: detail.hash.clone(), path: path.to_owned() });
@@ -276,7 +276,7 @@ impl RepoTab {
                         Err(error) => { ui.colored_label(t.danger, error); }
                     }
                 } else {
-                    let note = (detail.parents.len() > 1).then_some("vs. first parent");
+                    let note = (detail.parents.len() > 1).then_some(crate::i18n::tr("vs. first parent"));
                     files_header(ui, &detail.files, note);
                     self.file_list(ui, acts, &detail.files, Some(&detail.hash), |path| {
                         DiffKey::Commit { hash: detail.hash.clone(), path: path.to_owned() }
@@ -412,14 +412,14 @@ impl RepoTab {
                 egui::Popup::context_menu(&r.row)
                     .style(crate::theme::menu_style)
                     .show(|ui| {
-                        if ui.button("File history").clicked() {
+                        if ui.button(crate::i18n::tr("File history")).clicked() {
                             acts.push(Action::FileView {
                                 path: f.path.clone(),
                                 rev: rev.map(str::to_owned),
                                 tab: super::file_view::FileTab::History,
                             });
                         }
-                        if ui.button("Copy path").clicked() {
+                        if ui.button(crate::i18n::tr("Copy path")).clicked() {
                             ui.ctx().copy_text(f.path.clone());
                         }
                     });
@@ -481,10 +481,10 @@ impl RepoTab {
                             });
                         };
                         let note = if c.since_fork { "merge base " } else { "" };
-                        ui.label(RichText::new("From").color(t.text_faint));
+                        ui.label(RichText::new(crate::i18n::tr("From")).color(t.text_faint));
                         end(ui, &c.base_label, data.map(|d| d.from.as_str()), note);
                         ui.end_row();
-                        ui.label(RichText::new("To").color(t.text_faint));
+                        ui.label(RichText::new(crate::i18n::tr("To")).color(t.text_faint));
                         end(ui, target_name, data.and_then(|d| d.to.as_deref()), "");
                         ui.end_row();
                     });
@@ -497,7 +497,7 @@ impl RepoTab {
                         "HEAD"
                     };
                     let text = match (ahead, behind) {
-                        (0, 0) => "Same history".to_owned(),
+                        (0, 0) => crate::i18n::tr("Same history").to_owned(),
                         (a, 0) => format!("{other} is {} ahead", commits(a)),
                         (0, b) => format!("{other} is {} behind", commits(b)),
                         (a, b) => format!("{other} is {} ahead, {b} behind", commits(a)),
@@ -518,7 +518,7 @@ impl RepoTab {
                         acts.push(Action::CompareSinceFork(since));
                     }
                 });
-                if c.target.is_some() && ui.button("Swap").clicked() {
+                if c.target.is_some() && ui.button(crate::i18n::tr("Swap")).clicked() {
                     acts.push(Action::SwapCompare);
                 }
             });
@@ -539,7 +539,9 @@ impl RepoTab {
                 if d.files.is_empty() {
                     ui.add_space(10.0);
                     ui.vertical_centered(|ui| {
-                        ui.label(RichText::new("No differences").color(t.text_dim));
+                        ui.label(
+                            RichText::new(crate::i18n::tr("No differences")).color(t.text_dim),
+                        );
                     });
                     return;
                 }
@@ -597,7 +599,10 @@ impl RepoTab {
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
                                         if ui
-                                            .add_enabled(idle, egui::Button::new("Abort"))
+                                            .add_enabled(
+                                                idle,
+                                                egui::Button::new(crate::i18n::tr("Abort")),
+                                            )
                                             .clicked()
                                         {
                                             acts.push(abort_action(state));
@@ -734,11 +739,11 @@ impl RepoTab {
         let rebasing = self.work.in_progress == Some(crate::git::InProgress::Rebase);
         ui.horizontal(|ui| {
             ui.label(
-                RichText::new(if rebasing {
+                RichText::new(crate::i18n::tr(if rebasing {
                     "CONTINUE REBASE"
                 } else {
                     "COMMIT"
-                })
+                }))
                 .font(theme::semibold(10.5))
                 .color(t.text_faint),
             );
@@ -746,11 +751,11 @@ impl RepoTab {
                 let amend = ui
                     .add_enabled(
                         !rebasing && !self.refs.head.is_empty(),
-                        egui::Checkbox::new(&mut self.amend, "Amend last commit"),
+                        egui::Checkbox::new(&mut self.amend, crate::i18n::tr("Amend last commit")),
                     )
-                    .on_hover_text(
+                    .on_hover_text(crate::i18n::tr(
                         "Rewrite the last commit with the staged changes and this message",
-                    );
+                    ));
                 if amend.changed() && self.amend && self.commit_summary.trim().is_empty() {
                     // Start from the message being amended.
                     if let Ok(msg) = crate::git::head_message(&self.path) {
@@ -770,9 +775,9 @@ impl RepoTab {
                 .is_some_and(|b| !b.upstream.is_empty() && b.ahead_behind().0 == 0);
             if pushed {
                 ui.label(
-                    RichText::new(
+                    RichText::new(crate::i18n::tr(
                         "This commit is already pushed: amending rewrites shared history.",
-                    )
+                    ))
                     .color(t.warning)
                     .small(),
                 );
@@ -781,13 +786,13 @@ impl RepoTab {
         ui.add_space(2.0);
         let summary = ui.add(
             egui::TextEdit::singleline(&mut self.commit_summary)
-                .hint_text("Summary")
+                .hint_text(crate::i18n::tr("Summary"))
                 .desired_width(f32::INFINITY)
                 .margin(egui::Margin::symmetric(8, 6)),
         );
         let body = ui.add(
             egui::TextEdit::multiline(&mut self.commit_body)
-                .hint_text("Description (optional)")
+                .hint_text(crate::i18n::tr("Description (optional)"))
                 .desired_width(f32::INFINITY)
                 .desired_rows(3)
                 .margin(egui::Margin::symmetric(8, 6)),
@@ -807,7 +812,14 @@ impl RepoTab {
         } else if self.amend {
             "Amend last commit".to_owned()
         } else if staged > 0 {
-            format!("Commit {staged} file{}", if staged == 1 { "" } else { "s" })
+            if crate::i18n::is_spanish() {
+                format!(
+                    "Hacer commit de {staged} archivo{}",
+                    if staged == 1 { "" } else { "s" }
+                )
+            } else {
+                format!("Commit {staged} file{}", if staged == 1 { "" } else { "s" })
+            }
         } else {
             "Stage all and commit".to_owned()
         };
@@ -844,7 +856,8 @@ impl RepoTab {
                     .show(|ui| {
                         if profiles.is_empty() {
                             ui.label(
-                                RichText::new("Add identities in Settings").color(t.text_faint),
+                                RichText::new(crate::i18n::tr("Add identities in Settings"))
+                                    .color(t.text_faint),
                             );
                         }
                         for p in &profiles {
@@ -956,11 +969,20 @@ fn files_header(ui: &mut Ui, files: &[ChangedFile], note: Option<&str>) {
     let r = p.text(
         pos2(rect.left() + 14.0, y),
         Align2::LEFT_CENTER,
-        format!(
-            "{} file{} changed",
-            files.len(),
-            if files.len() == 1 { "" } else { "s" }
-        ),
+        if crate::i18n::is_spanish() {
+            format!(
+                "{} archivo{} modificado{}",
+                files.len(),
+                if files.len() == 1 { "" } else { "s" },
+                if files.len() == 1 { "" } else { "s" }
+            )
+        } else {
+            format!(
+                "{} file{} changed",
+                files.len(),
+                if files.len() == 1 { "" } else { "s" }
+            )
+        },
         theme::semibold(11.5),
         t.text_dim,
     );
@@ -988,7 +1010,7 @@ fn files_header(ui: &mut Ui, files: &[ChangedFile], note: Option<&str>) {
         let r = Rect::from_center_size(pos2(right - 10.0, y), vec2(20.0, 20.0));
         let b = ui
             .interact(r, ui.id().with(("files-view", tree)), Sense::click())
-            .on_hover_text(tip);
+            .on_hover_text(crate::i18n::tr(tip));
         let on = settings.files_as_tree == tree;
         if b.hovered() {
             ui.painter().rect_filled(r, t.radius_sm, t.pressed);
@@ -1034,7 +1056,7 @@ fn list_header(ui: &mut Ui, title: &str, count: usize, button: Option<&str>) -> 
     let r = p.text(
         pos2(rect.left() + 12.0, y),
         Align2::LEFT_CENTER,
-        title,
+        crate::i18n::tr(title),
         theme::semibold(11.0),
         t.text_dim,
     );
@@ -1046,7 +1068,11 @@ fn list_header(ui: &mut Ui, title: &str, count: usize, button: Option<&str>) -> 
         t.text_faint,
     );
     let Some(label) = button else { return false };
-    let galley = p.layout_no_wrap(label.to_owned(), theme::medium(11.5), t.accent);
+    let galley = p.layout_no_wrap(
+        crate::i18n::tr(label).to_owned(),
+        theme::medium(11.5),
+        t.accent,
+    );
     let b = egui::Rect::from_center_size(
         pos2(rect.right() - 12.0 - galley.size().x / 2.0 - 6.0, y),
         vec2(galley.size().x + 12.0, 22.0),
@@ -1069,7 +1095,7 @@ fn empty_hint(ui: &mut Ui, text: &str) {
     ui.painter().text(
         pos2(rect.left() + 14.0, rect.center().y),
         Align2::LEFT_CENTER,
-        text,
+        crate::i18n::tr(text),
         egui::FontId::proportional(11.5),
         t.text_faint,
     );
@@ -1094,7 +1120,7 @@ fn reword_editor(ui: &mut Ui, reword: &mut Reword) -> Option<bool> {
     let summary = ui.add(
         egui::TextEdit::singleline(&mut reword.subject)
             .font(theme::semibold(14.0))
-            .hint_text("Summary")
+            .hint_text(crate::i18n::tr("Summary"))
             .desired_width(f32::INFINITY),
     );
     if reword.focus {
@@ -1104,7 +1130,7 @@ fn reword_editor(ui: &mut Ui, reword: &mut Reword) -> Option<bool> {
     ui.add_space(4.0);
     ui.add(
         egui::TextEdit::multiline(&mut reword.body)
-            .hint_text("Description (optional)")
+            .hint_text(crate::i18n::tr("Description (optional)"))
             .desired_rows(4)
             .desired_width(f32::INFINITY),
     );
@@ -1121,11 +1147,11 @@ fn reword_editor(ui: &mut Ui, reword: &mut Reword) -> Option<bool> {
         if widgets::primary_button(ui, "Save message", can_save, 110.0).clicked() {
             out = Some(true);
         }
-        if ui.button("Cancel").clicked() {
+        if ui.button(crate::i18n::tr("Cancel")).clicked() {
             out = Some(false);
         }
         ui.label(
-            RichText::new("Ctrl+Enter saves · Esc cancels")
+            RichText::new(crate::i18n::tr("Ctrl+Enter saves · Esc cancels"))
                 .small()
                 .color(t.text_faint),
         );

@@ -284,7 +284,7 @@ impl RepoTab {
                     checkout,
                     focus,
                 } => {
-                    ui.label(RichText::new("Create branch").font(theme::semibold(15.0)));
+                    ui.label(RichText::new(crate::i18n::tr("Create branch")).font(theme::semibold(15.0)));
                     ui.label(RichText::new(format!("Starting at {at_label}")).color(t.text_dim));
                     ui.add_space(10.0);
                     let edit = ui.add(
@@ -302,7 +302,7 @@ impl RepoTab {
                         *name = name.replace(' ', "-");
                     }
                     ui.add_space(6.0);
-                    ui.checkbox(checkout, "Check it out");
+                    ui.checkbox(checkout, crate::i18n::tr("Check it out"));
                     ui.add_space(12.0);
                     let valid = !name.trim().is_empty();
                     let mut outcome = Outcome::Open;
@@ -329,7 +329,7 @@ impl RepoTab {
                             });
                         }
                         if ui
-                            .add(egui::Button::new("Cancel").min_size(egui::vec2(80.0, 30.0)))
+                            .add(egui::Button::new(crate::i18n::tr("Cancel")).min_size(egui::vec2(80.0, 30.0)))
                             .clicked()
                         {
                             outcome = Outcome::Cancel;
@@ -347,10 +347,10 @@ impl RepoTab {
                     focus,
                     ..
                 } => {
-                    ui.label(RichText::new("Add worktree").font(theme::semibold(15.0)));
+                    ui.label(RichText::new(crate::i18n::tr("Add worktree")).font(theme::semibold(15.0)));
                     ui.label(
                         RichText::new(
-                            "A second working folder of this repository, on its own branch.",
+                            crate::i18n::tr("A second working folder of this repository, on its own branch."),
                         )
                         .color(t.text_dim),
                     );
@@ -358,9 +358,9 @@ impl RepoTab {
                     let mut changed = false;
                     ui.horizontal(|ui| {
                         changed |= ui
-                            .radio_value(new_branch, false, "Existing branch")
+                            .radio_value(new_branch, false, crate::i18n::tr("Existing branch"))
                             .changed();
-                        changed |= ui.radio_value(new_branch, true, "New branch").changed();
+                        changed |= ui.radio_value(new_branch, true, crate::i18n::tr("New branch")).changed();
                     });
                     ui.add_space(4.0);
                     if *new_branch {
@@ -400,7 +400,7 @@ impl RepoTab {
                         egui::ComboBox::from_id_salt("worktree-branch")
                             .width(ui.available_width())
                             .selected_text(if branch.is_empty() {
-                                "Choose a branch"
+                                crate::i18n::tr("Choose a branch")
                             } else {
                                 branch.as_str()
                             })
@@ -413,14 +413,14 @@ impl RepoTab {
                                 }
                                 if free.is_empty() {
                                     ui.label(
-                                        RichText::new("Every branch is checked out somewhere")
+                                        RichText::new(crate::i18n::tr("Every branch is checked out somewhere"))
                                             .color(t.text_faint),
                                     );
                                 }
                             });
                     }
                     ui.add_space(8.0);
-                    ui.label(RichText::new("Folder").color(t.text_dim).small());
+                    ui.label(RichText::new(crate::i18n::tr("Folder")).color(t.text_dim).small());
                     ui.horizontal(|ui| {
                         let edit = ui.add(
                             egui::TextEdit::singleline(path)
@@ -431,7 +431,7 @@ impl RepoTab {
                             *path_edited = true;
                         }
                         if ui
-                            .add(egui::Button::new("Browse…").min_size(egui::vec2(80.0, 28.0)))
+                            .add(egui::Button::new(crate::i18n::tr("Browse…")).min_size(egui::vec2(80.0, 28.0)))
                             .clicked()
                         {
                             match crate::desktop_integration::pick_folder("Worktree folder", crate::settings::Settings::get(ctx).wsl_integration) {
@@ -481,7 +481,7 @@ impl RepoTab {
                             });
                         }
                         if ui
-                            .add(egui::Button::new("Cancel").min_size(egui::vec2(80.0, 30.0)))
+                            .add(egui::Button::new(crate::i18n::tr("Cancel")).min_size(egui::vec2(80.0, 30.0)))
                             .clicked()
                         {
                             outcome = Outcome::Cancel;
@@ -510,7 +510,7 @@ impl RepoTab {
                     ui.add_space(4.0);
                     ui.add(
                         egui::TextEdit::multiline(message)
-                            .hint_text("Message (optional: makes an annotated tag)")
+                            .hint_text(crate::i18n::tr("Message (optional: makes an annotated tag)"))
                             .desired_width(f32::INFINITY)
                             .desired_rows(2)
                             .margin(egui::Margin::symmetric(8, 6)),
@@ -619,13 +619,13 @@ impl RepoTab {
                     ui.add(
                         egui::TextEdit::singleline(password)
                             .password(true)
-                            .hint_text("Password or token")
+                            .hint_text(crate::i18n::tr("Password or token"))
                             .desired_width(f32::INFINITY)
                             .margin(egui::Margin::symmetric(8, 6)),
                     );
                     ui.add_space(4.0);
                     ui.label(
-                        RichText::new("Used for this tab until you close it. If git has a credential helper (such as Git Credential Manager), it saves them once they work.")
+                        RichText::new(crate::i18n::tr("Used for this tab until you close it. If git has a credential helper (such as Git Credential Manager), it saves them once they work."))
                             .color(t.text_faint)
                             .small(),
                     );
@@ -644,15 +644,15 @@ impl RepoTab {
                     ui.add_space(4.0);
                     ui.add(
                         egui::TextEdit::multiline(body)
-                            .hint_text("Description")
+                            .hint_text(crate::i18n::tr("Description"))
                             .desired_width(f32::INFINITY)
                             .desired_rows(5)
                             .margin(egui::Margin::symmetric(8, 6)),
                     );
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Into").color(t.text_dim));
+                        ui.label(RichText::new(crate::i18n::tr("Into")).color(t.text_dim));
                         ui.add(egui::TextEdit::singleline(base).desired_width(160.0));
-                        ui.checkbox(draft, "Draft");
+                        ui.checkbox(draft, crate::i18n::tr("Draft"));
                     });
                     ui.add_space(8.0);
                     let valid = !pr_title.trim().is_empty() && !base.trim().is_empty();
@@ -674,18 +674,18 @@ impl RepoTab {
                     refresh,
                     undo,
                 } => {
-                    ui.label(RichText::new(title.as_str()).font(theme::semibold(15.0)));
+                    ui.label(RichText::new(crate::i18n::tr(title.as_str())).font(theme::semibold(15.0)));
                     ui.add_space(6.0);
-                    ui.add(egui::Label::new(body.as_str()).wrap());
+                    ui.add(egui::Label::new(crate::i18n::tr(body.as_str())).wrap());
                     if let Some((label, _)) = alternative {
                         ui.add_space(6.0);
-                        ui.checkbox(use_alternative, label.as_str());
+                        ui.checkbox(use_alternative, crate::i18n::tr(label.as_str()));
                     }
                     ui.add_space(14.0);
                     let mut outcome = Outcome::Open;
                     ui.horizontal(|ui| {
                         let danger = egui::Button::new(
-                            RichText::new(button.as_str())
+                            RichText::new(crate::i18n::tr(button.as_str()))
                                 .color(egui::Color32::WHITE)
                                 .font(theme::medium(12.5)),
                         )
@@ -711,7 +711,7 @@ impl RepoTab {
                             });
                         }
                         if ui
-                            .add(egui::Button::new("Cancel").min_size(egui::vec2(80.0, 30.0)))
+                            .add(egui::Button::new(crate::i18n::tr("Cancel")).min_size(egui::vec2(80.0, 30.0)))
                             .clicked()
                         {
                             outcome = Outcome::Cancel;
@@ -747,8 +747,8 @@ fn host_of(url: &str) -> &str {
 }
 
 fn title(ui: &mut egui::Ui, heading: &str, sub: &str, t: &Tokens) {
-    ui.label(RichText::new(heading).font(theme::semibold(15.0)));
-    ui.label(RichText::new(sub).color(t.text_dim));
+    ui.label(RichText::new(crate::i18n::tr(heading)).font(theme::semibold(15.0)));
+    ui.label(RichText::new(crate::i18n::tr(sub)).color(t.text_dim));
     ui.add_space(10.0);
 }
 
@@ -756,7 +756,7 @@ fn title(ui: &mut egui::Ui, heading: &str, sub: &str, t: &Tokens) {
 fn field(ui: &mut egui::Ui, text: &mut String, hint: &str, focus: &mut bool) -> egui::Response {
     let edit = ui.add(
         egui::TextEdit::singleline(text)
-            .hint_text(hint)
+            .hint_text(crate::i18n::tr(hint))
             .desired_width(f32::INFINITY)
             .margin(egui::Margin::symmetric(8, 6)),
     );
@@ -781,7 +781,7 @@ fn buttons(
             outcome = Outcome::Done(done());
         }
         if ui
-            .add(egui::Button::new("Cancel").min_size(egui::vec2(80.0, 30.0)))
+            .add(egui::Button::new(crate::i18n::tr("Cancel")).min_size(egui::vec2(80.0, 30.0)))
             .clicked()
         {
             outcome = Outcome::Cancel;

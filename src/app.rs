@@ -474,9 +474,9 @@ impl App {
                 .map(|(i, tab)| {
                     let active = i == self.active;
                     let title = match tab {
-                        Tab::Home => "New tab".to_owned(),
+                        Tab::Home => crate::i18n::tr("New tab").to_owned(),
                         Tab::Repo(r) => r.name.clone(),
-                        Tab::Settings => "Settings".to_owned(),
+                        Tab::Settings => crate::i18n::tr("Settings").to_owned(),
                     };
                     let font = if active {
                         theme::medium(12.5)
@@ -551,9 +551,12 @@ impl App {
                 let (galley, color, w) = (galley.clone(), *color, *w);
                 let active = i == self.active;
                 let (tooltip, busy) = match tab {
-                    Tab::Home => ("Open, create or clone a repository".to_owned(), false),
+                    Tab::Home => (
+                        crate::i18n::tr("Open, create or clone a repository").to_owned(),
+                        false,
+                    ),
                     Tab::Repo(r) => (r.path.display().to_string(), r.is_busy()),
-                    Tab::Settings => ("Settings".to_owned(), false),
+                    Tab::Settings => (crate::i18n::tr("Settings").to_owned(), false),
                 };
                 let x = match dragged {
                     Some((from, x)) if from == i => {
@@ -645,7 +648,7 @@ impl App {
                         close = Some(i);
                     }
                     if dragging.is_none() {
-                        c.on_hover_text("Close tab (Ctrl+W)");
+                        c.on_hover_text(crate::i18n::tr("Close tab (Ctrl+W)"));
                     }
                 }
                 if resp.drag_started_by(egui::PointerButton::Primary)
@@ -698,7 +701,7 @@ impl App {
                     .style(crate::theme::menu_style)
                     .show(|ui| {
                         ui.label(
-                            RichText::new("THEME")
+                            RichText::new(crate::i18n::tr("THEME"))
                                 .font(theme::semibold(10.5))
                                 .color(t.text_faint),
                         );
@@ -721,7 +724,10 @@ impl App {
                                             .small(),
                                     );
                                 });
-                            if ui.button("Use gitcraft's themes").clicked() {
+                            if ui
+                                .button(crate::i18n::tr("Use gitcraft's themes"))
+                                .clicked()
+                            {
                                 self.settings.theme = CodeTheme::default();
                                 self.settings.set(ui.ctx());
                                 self.apply_theme(ui.ctx());
@@ -767,7 +773,10 @@ impl App {
                                         .color(t.text_dim),
                                     );
                                 });
-                            if ui.button("Open the release page").clicked() {
+                            if ui
+                                .button(crate::i18n::tr("Open the release page"))
+                                .clicked()
+                            {
                                 if let Err(e) = crate::desktop_integration::open_url(
                                     &release.url,
                                     self.settings.wsl_integration,
@@ -775,7 +784,7 @@ impl App {
                                     self.error = Some(format!("Could not open URL: {e}"));
                                 }
                             }
-                            if ui.button("Skip this version").clicked() {
+                            if ui.button(crate::i18n::tr("Skip this version")).clicked() {
                                 self.skipped_version = release.version.clone();
                                 self.update = None;
                             }
@@ -833,7 +842,7 @@ impl App {
                     {
                         ui.add_space(4.0);
                         let link = ui
-                            .link("Add gitcraft to the applications menu")
+                            .link(crate::i18n::tr("Add gitcraft to the applications menu"))
                             .on_hover_text(appimage.display().to_string());
                         if link.clicked() {
                             self.error = crate::desktop_entry::install(&appimage).err();
@@ -852,7 +861,15 @@ impl App {
                         .into_iter()
                         .enumerate()
                         {
-                            if action_card(ui, w, icon, title, sub).clicked() {
+                            if action_card(
+                                ui,
+                                w,
+                                icon,
+                                crate::i18n::tr(title),
+                                crate::i18n::tr(sub),
+                            )
+                            .clicked()
+                            {
                                 action = Some(i);
                             }
                         }
@@ -874,7 +891,7 @@ impl App {
                         ui.add_space(30.0);
                         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                             ui.label(
-                                RichText::new("REPOSITORIES")
+                                RichText::new(crate::i18n::tr("REPOSITORIES"))
                                     .font(theme::semibold(10.5))
                                     .color(t.text_faint),
                             );
@@ -903,7 +920,7 @@ impl App {
                                 .into_iter()
                                 .chain(untagged.into_iter().map(|indices| (None, indices)))
                             {
-                                let title = tag.as_deref().unwrap_or("Untagged");
+                                let title = tag.as_deref().unwrap_or(crate::i18n::tr("Untagged"));
                                 egui::CollapsingHeader::new(format!(
                                     "{} ({})",
                                     title,
@@ -966,9 +983,9 @@ impl App {
             .backdrop_color(egui::Color32::from_black_alpha(110))
             .show(ctx, |ui| {
                 ui.set_width(460.0);
-                ui.label(RichText::new("Clone repository").font(theme::semibold(15.0)));
+                ui.label(RichText::new(crate::i18n::tr("Clone repository")).font(theme::semibold(15.0)));
                 ui.add_space(10.0);
-                ui.label(RichText::new("URL").color(t.text_dim).small());
+                ui.label(RichText::new(crate::i18n::tr("URL")).color(t.text_dim).small());
                 let url = ui.add(
                     egui::TextEdit::singleline(&mut form.url)
                         .hint_text("https://github.com/user/repo.git")
@@ -983,7 +1000,7 @@ impl App {
                     form.name = git::clone_dir_name(&form.url);
                 }
                 ui.add_space(6.0);
-                ui.label(RichText::new("Into folder").color(t.text_dim).small());
+                ui.label(RichText::new(crate::i18n::tr("Into folder")).color(t.text_dim).small());
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut form.parent)
@@ -991,7 +1008,7 @@ impl App {
                             .margin(egui::Margin::symmetric(8, 6)),
                     );
                     if ui
-                        .add(egui::Button::new("Browse…").min_size(vec2(80.0, 28.0)))
+                        .add(egui::Button::new(crate::i18n::tr("Browse…")).min_size(vec2(80.0, 28.0)))
                         .clicked()
                     {
                         match crate::desktop_integration::pick_folder("Clone into", self.settings.wsl_integration) {
@@ -1002,7 +1019,7 @@ impl App {
                     }
                 });
                 ui.add_space(6.0);
-                ui.label(RichText::new("Name").color(t.text_dim).small());
+                ui.label(RichText::new(crate::i18n::tr("Name")).color(t.text_dim).small());
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut form.name)
@@ -1022,21 +1039,21 @@ impl App {
                 if form.auth {
                     ui.add_space(6.0);
                     ui.label(
-                        RichText::new("The remote wants to know who you are. Most hosts take a personal access token as the password.")
+                        RichText::new(crate::i18n::tr("The remote wants to know who you are. Most hosts take a personal access token as the password."))
                             .color(t.text_dim)
                             .small(),
                     );
                     ui.add_space(4.0);
                     ui.add(
                         egui::TextEdit::singleline(&mut form.username)
-                            .hint_text("Username")
+                            .hint_text(crate::i18n::tr("Username"))
                             .desired_width(f32::INFINITY)
                             .margin(egui::Margin::symmetric(8, 6)),
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut form.password)
                             .password(true)
-                            .hint_text("Password or token")
+                            .hint_text(crate::i18n::tr("Password or token"))
                             .desired_width(f32::INFINITY)
                             .margin(egui::Margin::symmetric(8, 6)),
                     );
@@ -1056,7 +1073,7 @@ impl App {
                         submit = true;
                     }
                     if ui
-                        .add(egui::Button::new("Cancel").min_size(vec2(80.0, 30.0)))
+                        .add(egui::Button::new(crate::i18n::tr("Cancel")).min_size(vec2(80.0, 30.0)))
                         .clicked()
                     {
                         cancel = true;
@@ -1159,9 +1176,9 @@ impl App {
             ui.add_space(ui.available_height() * 0.25);
             icons::inline(ui, "circle-alert", 40.0, t.warning);
             ui.add_space(8.0);
-            ui.label(RichText::new("Git was not found").font(theme::semibold(24.0)));
+            ui.label(RichText::new(crate::i18n::tr("Git was not found")).font(theme::semibold(24.0)));
             ui.add_space(8.0);
-            ui.label("gitcraft uses the git command line. Install git and make sure `git` is on your PATH.");
+            ui.label(crate::i18n::tr("gitcraft uses the git command line. Install git and make sure `git` is on your PATH."));
             ui.add_space(4.0);
             ui.label(RichText::new(err).color(t.text_faint).small());
             ui.add_space(16.0);
@@ -1169,7 +1186,7 @@ impl App {
                 self.git_version = git::version();
             }
             ui.add_space(8.0);
-            ui.hyperlink_to("Download git", "https://git-scm.com/downloads");
+            ui.hyperlink_to(crate::i18n::tr("Download git"), "https://git-scm.com/downloads");
         });
     }
 }
@@ -1473,7 +1490,7 @@ fn recent_row(
         let tag_rect = Rect::from_center_size(pos2(rect.right() - 48.0, y), vec2(24.0, 24.0));
         let tag_button = ui
             .interact(tag_rect, resp.id.with("tags"), Sense::click())
-            .on_hover_text("Edit tags");
+            .on_hover_text(crate::i18n::tr("Edit tags"));
         icons::paint(ui, tag_rect.shrink(4.0), "tag", 14.0, t.text_faint);
         let draft_id = resp.id.with("tags-draft");
         let query_id = resp.id.with("tags-query");
@@ -1486,7 +1503,7 @@ fn recent_row(
         egui::Popup::menu(&tag_button)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
-                ui.label("Tags");
+                ui.label(crate::i18n::tr("Tags"));
                 let mut draft = ui
                     .data(|d| d.get_temp::<Vec<String>>(draft_id))
                     .unwrap_or_else(|| parse_repository_tags(tags));
@@ -1497,7 +1514,11 @@ fn recent_row(
                 for (i, tag) in draft.iter().enumerate() {
                     ui.horizontal(|ui| {
                         ui.label(tag);
-                        if ui.small_button("×").on_hover_text("Remove tag").clicked() {
+                        if ui
+                            .small_button("×")
+                            .on_hover_text(crate::i18n::tr("Remove tag"))
+                            .clicked()
+                        {
                             remove = Some(i);
                         }
                     });
@@ -1505,7 +1526,10 @@ fn recent_row(
                 if let Some(i) = remove {
                     draft.remove(i);
                 }
-                ui.add(egui::TextEdit::singleline(&mut query).hint_text("Find or add a tag"));
+                ui.add(
+                    egui::TextEdit::singleline(&mut query)
+                        .hint_text(crate::i18n::tr("Find or add a tag")),
+                );
                 let needle = query.trim().to_lowercase();
                 let suggestions: Vec<_> = known_tags
                     .iter()
@@ -1535,7 +1559,7 @@ fn recent_row(
                         query.clear();
                     }
                 }
-                if ui.button("Save tags").clicked() {
+                if ui.button(crate::i18n::tr("Save tags")).clicked() {
                     *tags = draft.join(", ");
                     ui.close();
                 }
@@ -1549,7 +1573,7 @@ fn recent_row(
         let x_rect = Rect::from_center_size(pos2(rect.right() - 18.0, y), vec2(20.0, 20.0));
         let x = ui
             .interact(x_rect, resp.id.with("forget"), Sense::click())
-            .on_hover_text("Remove from list");
+            .on_hover_text(crate::i18n::tr("Remove from list"));
         if x.hovered() {
             ui.painter().rect_filled(x_rect, t.radius_sm, t.pressed);
         }
@@ -1600,37 +1624,37 @@ impl App {
     fn palette_entries(&self) -> Vec<(String, String, Entry)> {
         let mut list = vec![
             (
-                "New tab".to_owned(),
+                crate::i18n::tr("New tab").to_owned(),
                 "Ctrl+T".to_owned(),
                 Entry::App(AppCommand::NewTab),
             ),
             (
-                "Reopen closed tab".to_owned(),
+                crate::i18n::tr("Reopen closed tab").to_owned(),
                 "Ctrl+Shift+T".to_owned(),
                 Entry::App(AppCommand::ReopenTab),
             ),
             (
-                "Open repository…".to_owned(),
+                crate::i18n::tr("Open repository…").to_owned(),
                 "app".to_owned(),
                 Entry::App(AppCommand::Open),
             ),
             (
-                "Create repository…".to_owned(),
+                crate::i18n::tr("Create repository…").to_owned(),
                 "app".to_owned(),
                 Entry::App(AppCommand::Create),
             ),
             (
-                "Clone repository…".to_owned(),
+                crate::i18n::tr("Clone repository…").to_owned(),
                 "app".to_owned(),
                 Entry::App(AppCommand::Clone),
             ),
             (
-                "Settings".to_owned(),
+                crate::i18n::tr("Settings").to_owned(),
                 "app".to_owned(),
                 Entry::App(AppCommand::Settings),
             ),
             (
-                "Manual and keyboard shortcuts".to_owned(),
+                crate::i18n::tr("Manual and keyboard shortcuts").to_owned(),
                 "F1".to_owned(),
                 Entry::App(AppCommand::Manual),
             ),
@@ -1716,7 +1740,7 @@ impl App {
                 ui.set_width(560.0);
                 let edit = ui.add(
                     egui::TextEdit::singleline(&mut palette.query)
-                        .hint_text("Type a command or a branch…")
+                        .hint_text(crate::i18n::tr("Type a command or a branch…"))
                         .desired_width(f32::INFINITY)
                         .margin(egui::Margin::symmetric(10, 8))
                         .font(theme::medium(14.0)),
@@ -1765,7 +1789,10 @@ impl App {
                             }
                         }
                         if shown.is_empty() {
-                            ui.label(RichText::new("Nothing matches").color(t.text_faint));
+                            ui.label(
+                                RichText::new(crate::i18n::tr("Nothing matches"))
+                                    .color(t.text_faint),
+                            );
                         }
                     });
             });
@@ -1811,7 +1838,9 @@ impl App {
                     ui.vertical(|ui| {
                         ui.set_width(WIDTH.min(ui.available_width() - 24.0));
                         ui.add_space(32.0);
-                        ui.label(RichText::new("Settings").font(theme::semibold(22.0)));
+                        ui.label(
+                            RichText::new(crate::i18n::tr("Settings")).font(theme::semibold(22.0)),
+                        );
                         ui.add_space(4.0);
                         let before = self.settings.clone();
                         if self.settings.ui(ui) {
@@ -1879,7 +1908,11 @@ impl App {
                     ui.add_space(10.0);
                 }
                 ui.horizontal(|ui| {
-                    let ok = if confirm { "Trust and connect" } else { "OK" };
+                    let ok = if confirm {
+                        crate::i18n::tr("Trust and connect")
+                    } else {
+                        "OK"
+                    };
                     let primary =
                         egui::Button::new(RichText::new(ok).color(t.accent_text)).fill(t.accent);
                     if ui.add(primary).clicked() {
@@ -1889,7 +1922,7 @@ impl App {
                             typed.clone()
                         }));
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(crate::i18n::tr("Cancel")).clicked() {
                         answer = Some(None);
                     }
                 });
@@ -1922,7 +1955,7 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_width(640.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Manual").font(theme::semibold(16.0)));
+                    ui.label(RichText::new(crate::i18n::tr("Manual")).font(theme::semibold(16.0)));
                     ui.label(
                         RichText::new(format!("gitcraft {}", update::CURRENT)).color(t.text_faint),
                     );

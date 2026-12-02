@@ -220,7 +220,7 @@ impl RepoTab {
                     ui.spinner();
                 } else {
                     ui.label(
-                        egui::RichText::new("This repository has no commits yet.")
+                        egui::RichText::new(crate::i18n::tr("This repository has no commits yet."))
                             .color(t.text_dim),
                     );
                 }
@@ -302,7 +302,7 @@ impl RepoTab {
                 p.with_clip_rect(clip).text(
                     pos2(*x, y),
                     Align2::LEFT_CENTER,
-                    label,
+                    crate::i18n::tr(label),
                     font.clone(),
                     t.text_faint,
                 );
@@ -365,7 +365,10 @@ impl RepoTab {
                         .style(crate::theme::menu_style)
                         .show(|ui| {
                             if ui
-                                .add_enabled(idle, egui::Button::new("Stage all changes"))
+                                .add_enabled(
+                                    idle,
+                                    egui::Button::new(crate::i18n::tr("Stage all changes")),
+                                )
                                 .clicked()
                             {
                                 acts.push(Action::Ops {
@@ -375,7 +378,10 @@ impl RepoTab {
                                 });
                             }
                             if ui
-                                .add_enabled(idle, egui::Button::new("Stash changes…"))
+                                .add_enabled(
+                                    idle,
+                                    egui::Button::new(crate::i18n::tr("Stash changes…")),
+                                )
                                 .clicked()
                             {
                                 acts.push(Action::Dialog(Dialog::stash()));
@@ -546,10 +552,10 @@ impl RepoTab {
         if !here.is_empty() {
             ui.separator();
         }
-        if ui.button("Create branch here…").clicked() {
+        if ui.button(crate::i18n::tr("Create branch here…")).clicked() {
             acts.push(Action::Dialog(Dialog::create_branch(&hash, &short)));
         }
-        if ui.button("Create tag here…").clicked() {
+        if ui.button(crate::i18n::tr("Create tag here…")).clicked() {
             acts.push(Action::Dialog(Dialog::tag(
                 &hash,
                 &short,
@@ -559,7 +565,7 @@ impl RepoTab {
         if ui
             .add_enabled(
                 idle && !is_head,
-                egui::Button::new("Check out this commit (detached)"),
+                egui::Button::new(crate::i18n::tr("Check out this commit (detached)")),
             )
             .clicked()
         {
@@ -584,13 +590,16 @@ impl RepoTab {
                 .unwrap_or_default();
             if ui
                 .button(format!("Compare with {other}"))
-                .on_hover_text("Also Ctrl+click on a commit")
+                .on_hover_text(crate::i18n::tr("Also Ctrl+click on a commit"))
                 .clicked()
             {
                 acts.push(compare);
             }
         }
-        if ui.button("Compare with the working tree").clicked() {
+        if ui
+            .button(crate::i18n::tr("Compare with the working tree"))
+            .clicked()
+        {
             acts.push(Action::Compare {
                 base: hash.clone(),
                 base_label: short.clone(),
@@ -605,14 +614,20 @@ impl RepoTab {
         let in_branch = self.refs.current.is_some();
         let has_parent = !commit.parents.is_empty();
         if ui
-            .add_enabled(idle && in_branch, egui::Button::new("Edit message…"))
+            .add_enabled(
+                idle && in_branch,
+                egui::Button::new(crate::i18n::tr("Edit message…")),
+            )
             .clicked()
         {
             acts.push(Action::EditMessage(hash.clone()));
         }
         if ui
-            .add_enabled(idle && in_branch && !is_head, egui::Button::new("Move up"))
-            .on_hover_text("Swap it with the commit after it")
+            .add_enabled(
+                idle && in_branch && !is_head,
+                egui::Button::new(crate::i18n::tr("Move up")),
+            )
+            .on_hover_text(crate::i18n::tr("Swap it with the commit after it"))
             .clicked()
         {
             acts.push(Action::QuickEdit(hash.clone(), QuickEdit::MoveUp));
@@ -626,9 +641,9 @@ impl RepoTab {
         if ui
             .add_enabled(
                 idle && in_branch && grandparent,
-                egui::Button::new("Move down"),
+                egui::Button::new(crate::i18n::tr("Move down")),
             )
-            .on_hover_text("Swap it with the commit before it")
+            .on_hover_text(crate::i18n::tr("Swap it with the commit before it"))
             .clicked()
         {
             acts.push(Action::QuickEdit(hash.clone(), QuickEdit::MoveDown));
@@ -636,11 +651,11 @@ impl RepoTab {
         if ui
             .add_enabled(
                 idle && in_branch && has_parent,
-                egui::Button::new("Drop commit"),
+                egui::Button::new(crate::i18n::tr("Drop commit")),
             )
-            .on_hover_text(
+            .on_hover_text(crate::i18n::tr(
                 "Remove the commit and its changes from the branch (Undo brings it back)",
-            )
+            ))
             .clicked()
         {
             acts.push(Action::QuickEdit(hash.clone(), QuickEdit::Drop));
@@ -651,7 +666,9 @@ impl RepoTab {
                 idle && !is_head,
                 egui::Button::new(format!("Interactive rebase {target} onto this commit…")),
             )
-            .on_hover_text("Reorder, reword, squash or drop the commits after this one")
+            .on_hover_text(crate::i18n::tr(
+                "Reorder, reword, squash or drop the commits after this one",
+            ))
             .clicked()
         {
             acts.push(Action::InteractiveRebase {
@@ -662,7 +679,7 @@ impl RepoTab {
         if ui
             .add_enabled(
                 idle && !is_head,
-                egui::Button::new("Cherry-pick onto current branch"),
+                egui::Button::new(crate::i18n::tr("Cherry-pick onto current branch")),
             )
             .clicked()
         {
@@ -674,7 +691,7 @@ impl RepoTab {
             });
         }
         if ui
-            .add_enabled(idle, egui::Button::new("Revert commit"))
+            .add_enabled(idle, egui::Button::new(crate::i18n::tr("Revert commit")))
             .clicked()
         {
             acts.push(Action::UndoableOps {
@@ -707,10 +724,10 @@ impl RepoTab {
                 });
             });
         ui.separator();
-        if ui.button("Copy commit hash").clicked() {
+        if ui.button(crate::i18n::tr("Copy commit hash")).clicked() {
             ui.ctx().copy_text(hash.clone());
         }
-        if ui.button("Copy message").clicked() {
+        if ui.button(crate::i18n::tr("Copy message")).clicked() {
             ui.ctx().copy_text(summary.clone());
         }
         if let Some(name) = &branch_name
@@ -1040,7 +1057,7 @@ impl RepoTab {
         if let (Some(first), Some(node_x)) = (badges.first(), node_x) {
             let refs_clip = Rect::from_min_max(rect.min, pos2(gx - 4.0, bottom));
             let rp = painter.with_clip_rect(refs_clip);
-            let when = git::relative_time(commit.time, now);
+            let when = crate::i18n::relative_time(commit.time, now);
             let when_galley = rp.layout_no_wrap(when, theme::medium(10.5), t.text_dim);
             let when_w = when_galley.size().x + 12.0;
             let more = badges.len() - 1;
@@ -1344,14 +1361,16 @@ impl RepoTab {
 pub(super) fn compare_items(ui: &mut Ui, acts: &mut Vec<Action>, branch: &str, current: &str) {
     if ui
         .button(format!("Changes {branch} adds to {current}"))
-        .on_hover_text("What it changed since the two diverged, as a pull request shows it")
+        .on_hover_text(crate::i18n::tr(
+            "What it changed since the two diverged, as a pull request shows it",
+        ))
         .clicked()
     {
         acts.push(compare_action(current, branch, true));
     }
     if ui
         .button(format!("Compare {current} with {branch}"))
-        .on_hover_text("Every difference between the two")
+        .on_hover_text(crate::i18n::tr("Every difference between the two"))
         .clicked()
     {
         acts.push(compare_action(current, branch, false));

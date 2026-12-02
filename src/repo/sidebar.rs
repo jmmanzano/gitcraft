@@ -27,7 +27,7 @@ impl RepoTab {
             icons::inline(ui, "search", 15.0, t.text_faint);
             ui.add(
                 egui::TextEdit::singleline(&mut self.branch_filter)
-                    .hint_text("Filter branches and tags")
+                    .hint_text(crate::i18n::tr("Filter branches and tags"))
                     .desired_width(ui.available_width() - 10.0)
                     .margin(egui::Margin::symmetric(8, 4)),
             );
@@ -84,7 +84,7 @@ impl RepoTab {
                         egui::Popup::context_menu(&r)
                             .style(crate::theme::menu_style)
                             .show(|ui| {
-                                if ui.button("Copy name").clicked() {
+                                if ui.button(crate::i18n::tr("Copy name")).clicked() {
                                     ui.ctx().copy_text(tag.name.clone());
                                 }
                                 if let Some(remote) = self.default_remote() {
@@ -128,7 +128,10 @@ impl RepoTab {
                                 }
                                 ui.separator();
                                 if ui
-                                    .add_enabled(idle, egui::Button::new("Delete tag…"))
+                                    .add_enabled(
+                                        idle,
+                                        egui::Button::new(crate::i18n::tr("Delete tag…")),
+                                    )
                                     .clicked()
                                 {
                                     acts.push(Action::Dialog(
@@ -210,27 +213,32 @@ impl RepoTab {
         let f = &self.graph_filter;
         if f.shows(full) || head {
             if ui
-                .add_enabled(!head, egui::Button::new("Hide in the graph"))
-                .on_disabled_hover_text("The checked-out branch is always shown")
+                .add_enabled(
+                    !head,
+                    egui::Button::new(crate::i18n::tr("Hide in the graph")),
+                )
+                .on_disabled_hover_text(crate::i18n::tr("The checked-out branch is always shown"))
                 .clicked()
             {
                 acts.push(Action::BranchFilter(Change::Toggle(full.to_owned())));
             }
-        } else if ui.button("Show in the graph").clicked() {
+        } else if ui.button(crate::i18n::tr("Show in the graph")).clicked() {
             acts.push(Action::BranchFilter(Change::Toggle(full.to_owned())));
         }
         if f.soloed(full) {
-            if ui.button("Stop soloing").clicked() {
+            if ui.button(crate::i18n::tr("Stop soloing")).clicked() {
                 acts.push(Action::BranchFilter(Change::Unsolo(full.to_owned())));
             }
         } else if ui
             .button("Solo")
-            .on_hover_text("Show only this branch in the graph (and any others soloed)")
+            .on_hover_text(crate::i18n::tr(
+                "Show only this branch in the graph (and any others soloed)",
+            ))
             .clicked()
         {
             acts.push(Action::BranchFilter(Change::Solo(full.to_owned())));
         }
-        if f.is_active() && ui.button("Show all branches").clicked() {
+        if f.is_active() && ui.button(crate::i18n::tr("Show all branches")).clicked() {
             acts.push(Action::BranchFilter(Change::Clear));
         }
     }
@@ -262,12 +270,18 @@ impl RepoTab {
             .iter()
             .find(|w| !w.current && w.branch.as_deref() == Some(b.name.as_str()));
         if let Some(wt) = elsewhere {
-            if ui.button("Open its worktree in a tab").clicked() {
+            if ui
+                .button(crate::i18n::tr("Open its worktree in a tab"))
+                .clicked()
+            {
                 acts.push(Action::OpenTab(wt.path.clone()));
             }
         } else {
             if ui
-                .add_enabled(!b.is_head && idle, egui::Button::new("Check out"))
+                .add_enabled(
+                    !b.is_head && idle,
+                    egui::Button::new(crate::i18n::tr("Check out")),
+                )
                 .clicked()
             {
                 acts.push(Action::Checkout(b.name.clone()));
@@ -275,7 +289,7 @@ impl RepoTab {
             if ui
                 .add_enabled(
                     !b.is_head && idle,
-                    egui::Button::new("Check out in a new worktree…"),
+                    egui::Button::new(crate::i18n::tr("Check out in a new worktree…")),
                 )
                 .clicked()
             {
@@ -293,12 +307,12 @@ impl RepoTab {
                     can_update,
                     egui::Button::new(format!("Update {} from upstream", b.name)),
                 )
-                .on_hover_text(
+                .on_hover_text(crate::i18n::tr(
                     "Fetch the upstream and fast-forward this branch without checking it out",
-                )
-                .on_disabled_hover_text(
+                ))
+                .on_disabled_hover_text(crate::i18n::tr(
                     "Requires an upstream and a branch not checked out in another worktree",
-                )
+                ))
                 .clicked()
             {
                 acts.push(Action::PullBranch(b.name.clone()));
@@ -358,7 +372,9 @@ impl RepoTab {
             ui.separator();
             if ui
                 .button(format!("Changes {} adds to {base}", b.name))
-                .on_hover_text("What it changed since the two diverged, as a pull request shows it")
+                .on_hover_text(crate::i18n::tr(
+                    "What it changed since the two diverged, as a pull request shows it",
+                ))
                 .clicked()
             {
                 acts.push(compare_action(&base, &b.name, true));
@@ -410,26 +426,32 @@ impl RepoTab {
             }
         }
         ui.separator();
-        if ui.button("Create branch here…").clicked() {
+        if ui.button(crate::i18n::tr("Create branch here…")).clicked() {
             acts.push(Action::Dialog(Dialog::create_branch(&b.target, &b.name)));
         }
-        if ui.button("Create tag here…").clicked() {
+        if ui.button(crate::i18n::tr("Create tag here…")).clicked() {
             acts.push(Action::Dialog(Dialog::tag(
                 &b.target,
                 &b.name,
                 self.default_remote(),
             )));
         }
-        if ui.add_enabled(idle, egui::Button::new("Rename…")).clicked() {
+        if ui
+            .add_enabled(idle, egui::Button::new(crate::i18n::tr("Rename…")))
+            .clicked()
+        {
             acts.push(Action::Dialog(Dialog::rename_branch(&b.name)));
         }
-        if ui.button("Copy name").clicked() {
+        if ui.button(crate::i18n::tr("Copy name")).clicked() {
             ui.ctx().copy_text(b.name.clone());
         }
         self.filter_items(ui, acts, &local_ref(&b.name), b.is_head);
         ui.separator();
         if ui
-            .add_enabled(!b.is_head && idle, egui::Button::new("Delete…"))
+            .add_enabled(
+                !b.is_head && idle,
+                egui::Button::new(crate::i18n::tr("Delete…")),
+            )
             .on_disabled_hover_text("Can't delete the checked-out branch")
             .clicked()
         {
@@ -567,14 +589,14 @@ impl RepoTab {
                         refresh: Refresh::All,
                     });
                 }
-                if ui.add_enabled(idle, egui::Button::new("Edit…")).clicked() {
+                if ui.add_enabled(idle, egui::Button::new(crate::i18n::tr("Edit…"))).clicked() {
                     acts.push(Action::Dialog(Dialog::remote(Some((remote.name.clone(), remote.url.clone())))));
                 }
-                if ui.button("Copy URL").clicked() {
+                if ui.button(crate::i18n::tr("Copy URL")).clicked() {
                     ui.ctx().copy_text(remote.url.clone());
                 }
                 ui.separator();
-                if ui.add_enabled(idle, egui::Button::new("Remove…")).clicked() {
+                if ui.add_enabled(idle, egui::Button::new(crate::i18n::tr("Remove…"))).clicked() {
                     acts.push(Action::Dialog(Dialog::confirm(
                         "Remove remote",
                         format!(
@@ -612,7 +634,10 @@ impl RepoTab {
                     .style(crate::theme::menu_style)
                     .show(|ui| {
                         if ui
-                            .add_enabled(idle, egui::Button::new("Check out as local branch"))
+                            .add_enabled(
+                                idle,
+                                egui::Button::new(crate::i18n::tr("Check out as local branch")),
+                            )
                             .clicked()
                         {
                             acts.push(Action::CheckoutRemote(b.name.clone()));
@@ -649,17 +674,20 @@ impl RepoTab {
                             super::graph_view::compare_items(ui, acts, &b.name, current);
                             ui.separator();
                         }
-                        if ui.button("Create branch here…").clicked() {
+                        if ui.button(crate::i18n::tr("Create branch here…")).clicked() {
                             acts.push(Action::Dialog(Dialog::create_branch(&b.target, &b.name)));
                         }
                         ui.separator();
-                        if ui.button("Copy name").clicked() {
+                        if ui.button(crate::i18n::tr("Copy name")).clicked() {
                             ui.ctx().copy_text(b.name.clone());
                         }
                         self.filter_items(ui, acts, &full, false);
                         ui.separator();
                         if ui
-                            .add_enabled(idle, egui::Button::new("Delete from remote…"))
+                            .add_enabled(
+                                idle,
+                                egui::Button::new(crate::i18n::tr("Delete from remote…")),
+                            )
                             .clicked()
                         {
                             acts.push(Action::Dialog(Dialog::confirm(
@@ -723,7 +751,11 @@ impl RepoTab {
             p.text(
                 pos2(rect.left() + 48.0, y + 8.0),
                 Align2::LEFT_CENTER,
-                format!("{} · {}", stash.name, git::relative_time(stash.time, now)),
+                format!(
+                    "{} · {}",
+                    stash.name,
+                    crate::i18n::relative_time(stash.time, now)
+                ),
                 egui::FontId::proportional(11.0),
                 t.text_faint,
             );
@@ -821,7 +853,7 @@ impl RepoTab {
             egui::Popup::context_menu(&r)
                 .style(crate::theme::menu_style)
                 .show(|ui| {
-                    if ui.button("Open in the browser").clicked() {
+                    if ui.button(crate::i18n::tr("Open in the browser")).clicked() {
                         acts.push(Action::OpenUrl(pr.url.clone()));
                     }
                     if ui
@@ -836,7 +868,7 @@ impl RepoTab {
                             acts.push(Action::CheckoutRemote(format!("{remote}/{}", pr.branch)));
                         }
                     }
-                    if ui.button("Copy URL").clicked() {
+                    if ui.button(crate::i18n::tr("Copy URL")).clicked() {
                         ui.ctx().copy_text(pr.url.clone());
                     }
                 });
@@ -847,8 +879,8 @@ impl RepoTab {
 /// Apply / pop / drop for a stash (sidebar and detail pane).
 pub(super) fn stash_menu_items(ui: &mut Ui, acts: &mut Vec<Action>, name: &str, idle: bool) {
     if ui
-        .add_enabled(idle, egui::Button::new("Apply"))
-        .on_hover_text("Bring the changes back and keep the stash")
+        .add_enabled(idle, egui::Button::new(crate::i18n::tr("Apply")))
+        .on_hover_text(crate::i18n::tr("Bring the changes back and keep the stash"))
         .clicked()
     {
         acts.push(Action::Ops {
@@ -859,7 +891,7 @@ pub(super) fn stash_menu_items(ui: &mut Ui, acts: &mut Vec<Action>, name: &str, 
     }
     if ui
         .add_enabled(idle, egui::Button::new("Pop"))
-        .on_hover_text("Bring the changes back and drop the stash")
+        .on_hover_text(crate::i18n::tr("Bring the changes back and drop the stash"))
         .clicked()
     {
         acts.push(Action::Ops {
@@ -869,7 +901,10 @@ pub(super) fn stash_menu_items(ui: &mut Ui, acts: &mut Vec<Action>, name: &str, 
         });
     }
     ui.separator();
-    if ui.add_enabled(idle, egui::Button::new("Drop…")).clicked() {
+    if ui
+        .add_enabled(idle, egui::Button::new(crate::i18n::tr("Drop…")))
+        .clicked()
+    {
         acts.push(Action::Dialog(Dialog::confirm(
             "Drop stash",
             format!("Delete {name}? Its changes are gone for good."),
@@ -985,18 +1020,18 @@ impl RepoTab {
             let path = wt.path.display().to_string();
             egui::Popup::context_menu(&r).style(crate::theme::menu_style).show(|ui| {
                 if ui
-                    .add_enabled(!wt.current && wt.prunable.is_none(), egui::Button::new("Open in a tab"))
+                    .add_enabled(!wt.current && wt.prunable.is_none(), egui::Button::new(crate::i18n::tr("Open in a tab")))
                     .clicked()
                 {
                     acts.push(Action::OpenTab(wt.path.clone()));
                 }
-                if ui.button("Open terminal here").clicked() {
+                if ui.button(crate::i18n::tr("Open terminal here")).clicked() {
                     acts.push(Action::NewTerminal { shell: None, cwd: Some(wt.path.clone()) });
                 }
                 if ui.button(super::reveal_label()).clicked() {
                     let _ = open::that_detached(&wt.path);
                 }
-                if ui.button("Copy path").clicked() {
+                if ui.button(crate::i18n::tr("Copy path")).clicked() {
                     ui.ctx().copy_text(path.clone());
                 }
                 if !wt.main {
@@ -1014,8 +1049,8 @@ impl RepoTab {
                         });
                     }
                     if ui
-                        .add_enabled(idle && !wt.current, egui::Button::new("Remove…"))
-                        .on_disabled_hover_text("Open another worktree to remove this one")
+                        .add_enabled(idle && !wt.current, egui::Button::new(crate::i18n::tr("Remove…")))
+                        .on_disabled_hover_text(crate::i18n::tr("Open another worktree to remove this one"))
                         .clicked()
                     {
                         acts.push(Action::Dialog(Dialog::confirm(
@@ -1034,7 +1069,7 @@ impl RepoTab {
                 }
                 if any_prunable {
                     ui.separator();
-                    if ui.add_enabled(idle, egui::Button::new("Prune missing worktrees")).clicked() {
+                    if ui.add_enabled(idle, egui::Button::new(crate::i18n::tr("Prune missing worktrees"))).clicked() {
                         acts.push(Action::Ops {
                             label: "Prune worktrees".into(),
                             ops: ops(&[&["worktree", "prune"]]),

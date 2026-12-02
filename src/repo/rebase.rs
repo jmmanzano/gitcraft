@@ -259,7 +259,7 @@ impl RepoTab {
                         {
                             acts.push(Action::RunRebase);
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.button(crate::i18n::tr("Cancel")).clicked() {
                             acts.push(Action::CloseRebase);
                         }
                     });
@@ -301,7 +301,7 @@ impl RepoTab {
                                 .show_ui(ui, |ui| {
                                     for step in Step::ALL {
                                         ui.selectable_value(&mut e.step, step, step.label())
-                                            .on_hover_text(step.explain());
+                                            .on_hover_text(crate::i18n::tr(step.explain()));
                                     }
                                 });
                             let dim = e.step == Step::Drop;
