@@ -582,16 +582,24 @@ pub fn file_menu(
 /// The ways to ignore `path`: (menu label, `.gitignore` line, what to stop tracking).
 fn ignore_patterns(path: &str) -> Vec<(String, String, String)> {
     let p = std::path::Path::new(path);
-    let mut out = vec![("This file".to_owned(), format!("/{path}"), path.to_owned())];
+    let mut out = vec![(
+        crate::i18n::tr("This file").to_owned(),
+        format!("/{path}"),
+        path.to_owned(),
+    )];
     if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
         out.push((
-            format!("All .{ext} files"),
+            crate::i18n::message("All .{ext} files", &[("ext", ext)]),
             format!("*.{ext}"),
             path.to_owned(),
         ));
     }
     if let Some(dir) = path.rsplit_once('/').map(|(d, _)| d) {
-        out.push((format!("Folder {dir}/"), format!("/{dir}/"), dir.to_owned()));
+        out.push((
+            crate::i18n::message("Folder {dir}/", &[("dir", dir)]),
+            format!("/{dir}/"),
+            dir.to_owned(),
+        ));
     }
     out
 }

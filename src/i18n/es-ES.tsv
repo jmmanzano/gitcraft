@@ -395,3 +395,81 @@ Save message	Guardar mensaje
 Delete new file	Eliminar archivo nuevo
 Delete file	Eliminar archivo
 Discard changes	Descartar cambios
+Push to {remote}	Push a {remote}
+Delete from {remote}…	Eliminar de {remote}…
+Check out {branch}	Hacer checkout de {branch}
+Fast-forward {current} to {branch}	Fast-forward de {current} a {branch}
+Merge {branch} into {current}	Merge de {branch} en {current}
+Rebase {current} onto {branch}	Rebase de {current} sobre {branch}
+Interactive rebase {current} onto {branch}…	Rebase interactivo de {current} sobre {branch}…
+Branch {branch}	Rama {branch}
+Compare with {other}	Comparar con {other}
+Interactive rebase {target} onto this commit…	Rebase interactivo de {target} sobre este commit…
+Reset {target} to here	Reset de {target} hasta aquí
+Copy branch name ({name})	Copiar nombre de la rama ({name})
+Update {branch} from upstream	Actualizar {branch} desde upstream
+Changes {branch} adds to {current}	Cambios que {branch} aporta a {current}
+Compare {current} with {branch}	Comparar {current} con {branch}
+Open {noun} #{number}	Abrir {noun} n.º {number}
+Create {noun}…	Crear {noun}…
+Fast-forward {current} to it	Fast-forward de {current} hasta esta rama
+Merge into {current}	Merge en {current}
+Rebase {current} onto it	Rebase de {current} sobre esta rama
+Open in editor at line {line}	Abrir en el editor en la línea {line}
+All .{ext} files	Todos los archivos .{ext}
+Folder {dir}/	Carpeta {dir}/
+This file	Este archivo
+Solo	Mostrar en solitario
+Lock	Bloquear
+Unlock	Desbloquear
+Can't delete the checked-out branch	No se puede eliminar la rama extraída
+Drop	Eliminar
+Keeps every change, staged.	Conserva todos los cambios preparados.
+Keeps every change, unstaged.	Conserva todos los cambios sin preparar.
+Throws away uncommitted changes and the commits after this one. Uncommitted work can't be recovered.	Descarta los cambios sin commit y los commits posteriores. El trabajo sin commit no se puede recuperar.
+Move {target} to {commit} ({summary})? {explain}	¿Mover {target} a {commit} ({summary})? {explain}
+Delete the tag “{tag}” from {remote}?	¿Eliminar la etiqueta «{tag}» de {remote}?
+Delete the local tag “{tag}”?	¿Eliminar la etiqueta local «{tag}»?
+Delete the local branch “{branch}”?	¿Eliminar la rama local «{branch}»?
+Force, even if it isn't merged (-D)	Forzar, aunque no se haya hecho merge (-D)
+Remove the remote “{remote}” ({url})? Its branches disappear from this repository; nothing changes on the server.	¿Eliminar el remoto «{remote}» ({url})? Sus ramas desaparecerán de este repositorio; no cambiará nada en el servidor.
+Delete “{branch}” from {remote}? This changes the remote for everyone.	¿Eliminar «{branch}» de {remote}? Esto cambia el remoto para todos.
+Delete {name}? Its changes are gone for good.	¿Eliminar {name}? Sus cambios se perderán definitivamente.
+Remove the worktree at {path}? Its folder is deleted; the branch stays.	¿Eliminar el worktree de {path}? Se eliminará su carpeta, pero se conservará la rama.
+Delete “{path}”? It isn't tracked by git, so this can't be undone.	¿Eliminar «{path}»? Git no hace seguimiento de este archivo, por lo que no se puede deshacer.
+Discard the unstaged changes to “{path}”? This can't be undone.	¿Descartar los cambios sin preparar de «{path}»? Esta acción no se puede deshacer.
+ICON	ICONO
+HIGHLIGHT	COLOR
+Repository	Repositorio
+Code	Código
+Mobile	Móvil
+Server	Servidor
+Database	Base de datos
+Library	Biblioteca
+Tool	Herramienta
+Launch	Lanzamiento
+Game	Juego
+Experiment	Experimento
+Docs	Documentación
+Design	Diseño
+Config	Configuración
+Favourite	Favorito
+Personal	Personal
+Blue	Azul
+Teal	Azul verdoso
+Green	Verde
+Yellow	Amarillo
+Orange	Naranja
+Red	Rojo
+Pink	Rosa
+Purple	Morado
+Gray	Gris
+Reset to the default look	Restablecer el aspecto predeterminado
+the working tree	el árbol de trabajo
+Starting at {ref}	A partir de {ref}
+At {ref}	En {ref}
+Push it to {remote}	Push a {remote}
+Renames {branch} on this computer; its remote copy keeps its name.	Cambia el nombre de {branch} en este equipo; la copia remota conserva su nombre.
+Sign in to {host}	Iniciar sesión en {host}
+Create {noun}	Crear {noun}
+{branch} → {base} (the branch is pushed first)	{branch} → {base} (primero se hace push de la rama)

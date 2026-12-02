@@ -893,9 +893,9 @@ fn discard_dialog(f: &StatusFile) -> Dialog {
     if f.area == Area::Untracked {
         Dialog::confirm(
             "Delete new file",
-            format!(
-                "Delete “{}”? It isn't tracked by git, so this can't be undone.",
-                f.path
+            crate::i18n::message(
+                "Delete “{path}”? It isn't tracked by git, so this can't be undone.",
+                &[("path", &f.path)],
             ),
             "Delete file",
             ops(&[&["clean", "-f", "-q", "--", &f.path]]),
@@ -905,9 +905,9 @@ fn discard_dialog(f: &StatusFile) -> Dialog {
     } else {
         Dialog::confirm(
             "Discard changes",
-            format!(
-                "Discard the unstaged changes to “{}”? This can't be undone.",
-                f.path
+            crate::i18n::message(
+                "Discard the unstaged changes to “{path}”? This can't be undone.",
+                &[("path", &f.path)],
             ),
             "Discard",
             ops(&[&["restore", "--", &f.path]]),
