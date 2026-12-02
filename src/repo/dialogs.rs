@@ -285,7 +285,7 @@ impl RepoTab {
                     focus,
                 } => {
                     ui.label(RichText::new(crate::i18n::tr("Create branch")).font(theme::semibold(15.0)));
-                    ui.label(RichText::new(format!("Starting at {at_label}")).color(t.text_dim));
+                    ui.label(RichText::new(crate::i18n::message("Starting at {ref}", &[("ref", at_label)])).color(t.text_dim));
                     ui.add_space(10.0);
                     let edit = ui.add(
                         egui::TextEdit::singleline(name)
@@ -502,7 +502,7 @@ impl RepoTab {
                     buttons(ui, "Stash", true, enter, || Action::StashPush(message.trim().to_owned()))
                 }
                 Dialog::Tag { at, at_label, name, message, remote, push, focus } => {
-                    title(ui, "Create tag", &format!("At {at_label}"), &t);
+                    title(ui, "Create tag", &crate::i18n::message("At {ref}", &[("ref", at_label)]), &t);
                     field(ui, name, "v1.2.0", focus);
                     if name.contains(' ') {
                         *name = name.replace(' ', "-");
@@ -517,7 +517,7 @@ impl RepoTab {
                     );
                     if let Some(remote) = remote {
                         ui.add_space(4.0);
-                        ui.checkbox(push, format!("Push it to {remote}"));
+                        ui.checkbox(push, crate::i18n::message("Push it to {remote}", &[("remote", remote)]));
                     }
                     ui.add_space(8.0);
                     let valid = !name.trim().is_empty();
@@ -544,7 +544,7 @@ impl RepoTab {
                     })
                 }
                 Dialog::RenameBranch { old, new, focus } => {
-                    title(ui, "Rename branch", &format!("Renames {old} on this computer; its remote copy keeps its name."), &t);
+                    title(ui, "Rename branch", &crate::i18n::message("Renames {branch} on this computer; its remote copy keeps its name.", &[("branch", old)]), &t);
                     field(ui, new, "new-name", focus);
                     if new.contains(' ') {
                         *new = new.replace(' ', "-");
@@ -606,7 +606,7 @@ impl RepoTab {
                     let host = host_of(url);
                     title(
                         ui,
-                        &format!("Sign in to {host}"),
+                        &crate::i18n::message("Sign in to {host}", &[("host", &host)]),
                         "git needs a username and password for this remote. Most hosts want a personal access token as the password.",
                         &t,
                     );
@@ -639,7 +639,7 @@ impl RepoTab {
                     })
                 }
                 Dialog::CreatePr { noun, branch, base, title: pr_title, body, draft, focus } => {
-                    title(ui, &format!("Create {noun}"), &format!("{branch} → {base} (the branch is pushed first)"), &t);
+                    title(ui, &crate::i18n::message("Create {noun}", &[("noun", noun)]), &crate::i18n::message("{branch} → {base} (the branch is pushed first)", &[("branch", branch), ("base", base)]), &t);
                     field(ui, pr_title, "Title", focus);
                     ui.add_space(4.0);
                     ui.add(

@@ -489,7 +489,13 @@ impl RepoTab {
             && self.refs.current.as_deref() != Some(branch.as_str())
         {
             if ui
-                .add_enabled(idle, egui::Button::new(format!("Check out {branch}")))
+                .add_enabled(
+                    idle,
+                    egui::Button::new(crate::i18n::message(
+                        "Check out {branch}",
+                        &[("branch", branch)],
+                    )),
+                )
                 .clicked()
             {
                 let local = self.refs.local.iter().any(|b| &b.name == branch);
@@ -503,7 +509,10 @@ impl RepoTab {
                 if ui
                     .add_enabled(
                         idle,
-                        egui::Button::new(format!("Fast-forward {current} to {branch}")),
+                        egui::Button::new(crate::i18n::message(
+                            "Fast-forward {current} to {branch}",
+                            &[("current", current), ("branch", branch)],
+                        )),
                     )
                     .clicked()
                 {
@@ -512,7 +521,10 @@ impl RepoTab {
                 if ui
                     .add_enabled(
                         idle,
-                        egui::Button::new(format!("Merge {branch} into {current}")),
+                        egui::Button::new(crate::i18n::message(
+                            "Merge {branch} into {current}",
+                            &[("branch", branch), ("current", current)],
+                        )),
                     )
                     .clicked()
                 {
@@ -521,7 +533,10 @@ impl RepoTab {
                 if ui
                     .add_enabled(
                         idle,
-                        egui::Button::new(format!("Rebase {current} onto {branch}")),
+                        egui::Button::new(crate::i18n::message(
+                            "Rebase {current} onto {branch}",
+                            &[("current", current), ("branch", branch)],
+                        )),
                     )
                     .clicked()
                 {
@@ -530,7 +545,10 @@ impl RepoTab {
                 if ui
                     .add_enabled(
                         idle,
-                        egui::Button::new(format!("Interactive rebase {current} onto {branch}…")),
+                        egui::Button::new(crate::i18n::message(
+                            "Interactive rebase {current} onto {branch}…",
+                            &[("current", current), ("branch", branch)],
+                        )),
                     )
                     .clicked()
                 {
@@ -545,9 +563,12 @@ impl RepoTab {
             ui.separator();
         }
         for b in &here {
-            ui.menu_button(format!("Branch {}", b.name), |ui| {
-                self.branch_menu_items(ui, acts, b, idle);
-            });
+            ui.menu_button(
+                crate::i18n::message("Branch {branch}", &[("branch", &b.name)]),
+                |ui| {
+                    self.branch_menu_items(ui, acts, b, idle);
+                },
+            );
         }
         if !here.is_empty() {
             ui.separator();
@@ -582,14 +603,17 @@ impl RepoTab {
                 .and_then(|s| self.commits.get(s))
                 .map(|c| {
                     if c.hash == WIP_HASH {
-                        "the working tree".to_owned()
+                        crate::i18n::tr("the working tree").to_owned()
                     } else {
                         super::short(&c.hash).to_owned()
                     }
                 })
                 .unwrap_or_default();
             if ui
-                .button(format!("Compare with {other}"))
+                .button(crate::i18n::message(
+                    "Compare with {other}",
+                    &[("other", &other)],
+                ))
                 .on_hover_text(crate::i18n::tr("Also Ctrl+click on a commit"))
                 .clicked()
             {
@@ -664,7 +688,10 @@ impl RepoTab {
         if ui
             .add_enabled(
                 idle && !is_head,
-                egui::Button::new(format!("Interactive rebase {target} onto this commit…")),
+                egui::Button::new(crate::i18n::message(
+                    "Interactive rebase {target} onto this commit…",
+                    &[("target", &target)],
+                )),
             )
             .on_hover_text(crate::i18n::tr(
                 "Reorder, reword, squash or drop the commits after this one",
@@ -702,17 +729,18 @@ impl RepoTab {
             });
         }
         ui.add_enabled_ui(idle && !is_head, |ui| {
-                ui.menu_button(format!("Reset {target} to here"), |ui| {
+                ui.menu_button(crate::i18n::message("Reset {target} to here", &[("target", &target)]), |ui| {
                     for (mode, undo_mode, label, explain) in [
                         ("--soft", "--soft", "Soft", "Keeps every change, staged."),
                         ("--mixed", "--mixed", "Mixed", "Keeps every change, unstaged."),
                         ("--hard", "--keep", "Hard", "Throws away uncommitted changes and the commits after this one. Uncommitted work can't be recovered."),
                     ] {
-                        if ui.button(format!("{label} — {}", explain.split('.').next().unwrap_or(explain))).clicked() {
+                        let localized_explain = crate::i18n::tr(explain);
+                        if ui.button(format!("{label} — {}", localized_explain.split('.').next().unwrap_or(localized_explain))).clicked() {
                             acts.push(Action::Dialog(
                                 Dialog::confirm(
                                     &format!("{label} reset"),
-                                    format!("Move {target} to {short} ({summary})? {explain}"),
+                                    crate::i18n::message("Move {target} to {commit} ({summary})? {explain}", &[("target", &target), ("commit", &short), ("summary", &summary), ("explain", localized_explain)]),
                                     &format!("Reset {}", label.to_lowercase()),
                                     ops(&[&["reset", mode, &hash]]),
                                     None,
@@ -731,7 +759,12 @@ impl RepoTab {
             ui.ctx().copy_text(summary.clone());
         }
         if let Some(name) = &branch_name
-            && ui.button(format!("Copy branch name ({name})")).clicked()
+            && ui
+                .button(crate::i18n::message(
+                    "Copy branch name ({name})",
+                    &[("name", name)],
+                ))
+                .clicked()
         {
             ui.ctx().copy_text(name.clone());
         }
@@ -1360,7 +1393,10 @@ impl RepoTab {
 /// diverged, as a pull request shows it), and every difference.
 pub(super) fn compare_items(ui: &mut Ui, acts: &mut Vec<Action>, branch: &str, current: &str) {
     if ui
-        .button(format!("Changes {branch} adds to {current}"))
+        .button(crate::i18n::message(
+            "Changes {branch} adds to {current}",
+            &[("branch", branch), ("current", current)],
+        ))
         .on_hover_text(crate::i18n::tr(
             "What it changed since the two diverged, as a pull request shows it",
         ))
@@ -1369,7 +1405,10 @@ pub(super) fn compare_items(ui: &mut Ui, acts: &mut Vec<Action>, branch: &str, c
         acts.push(compare_action(current, branch, true));
     }
     if ui
-        .button(format!("Compare {current} with {branch}"))
+        .button(crate::i18n::message(
+            "Compare {current} with {branch}",
+            &[("current", current), ("branch", branch)],
+        ))
         .on_hover_text(crate::i18n::tr("Every difference between the two"))
         .clicked()
     {

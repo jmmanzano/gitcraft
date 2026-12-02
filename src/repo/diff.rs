@@ -1128,8 +1128,11 @@ impl RepoTab {
                 ui.separator();
                 let line = ui.data(|d| d.get_temp::<Option<u32>>(menu_line)).flatten();
                 let label = match line {
-                    Some(n) => format!("Open in editor at line {n}"),
-                    None => "Open in editor".to_owned(),
+                    Some(n) => crate::i18n::message(
+                        "Open in editor at line {line}",
+                        &[("line", &n.to_string())],
+                    ),
+                    None => crate::i18n::tr("Open in editor").to_owned(),
                 };
                 if ui.button(label).clicked() {
                     acts.push(match line {

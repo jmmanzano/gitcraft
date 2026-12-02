@@ -29,6 +29,35 @@ pub fn tr(text: &str) -> &str {
     if is_spanish() { spanish(text) } else { text }
 }
 
+/// Translate a message template and substitute named values without interpreting their contents.
+pub fn message(template: &str, values: &[(&str, &str)]) -> String {
+    render_template(tr(template), values)
+}
+
+fn render_template(template: &str, values: &[(&str, &str)]) -> String {
+    let mut result = String::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        result.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let Some(close) = after.find('}') else {
+            result.push_str(&rest[open..]);
+            return result;
+        };
+        let name = &after[..close];
+        if let Some((_, value)) = values.iter().find(|(key, _)| *key == name) {
+            result.push_str(value);
+        } else {
+            result.push('{');
+            result.push_str(name);
+            result.push('}');
+        }
+        rest = &after[close + 1..];
+    }
+    result.push_str(rest);
+    result
+}
+
 /// Format a relative time for display, keeping Git data independent of the UI language.
 pub fn relative_time(time: i64, now: i64) -> String {
     if !is_spanish() {
@@ -70,6 +99,41 @@ mod tests {
             assert!(!key.is_empty() && !value.is_empty());
             assert!(keys.insert(key), "duplicate translation: {key}");
         }
+    }
+
+    #[test]
+    fn translated_templates_preserve_all_placeholders() {
+        fn placeholders(text: &str) -> std::collections::BTreeSet<&str> {
+            text.split('{')
+                .skip(1)
+                .filter_map(|part| part.split_once('}').map(|(key, _)| key))
+                .collect()
+        }
+        for line in include_str!("i18n/es-ES.tsv").lines() {
+            let (source, translated) = line.split_once('\t').unwrap();
+            assert_eq!(placeholders(source), placeholders(translated), "{source}");
+        }
+    }
+
+    #[test]
+    fn message_templates_keep_user_values_and_fallbacks() {
+        let template = spanish("Push to {remote}");
+        assert_eq!(
+            render_template(template, &[("remote", "origin")]),
+            "Push a origin"
+        );
+        assert_eq!(
+            render_template(spanish("Create {noun}…"), &[("noun", "Pull Request")]),
+            "Crear Pull Request…"
+        );
+        assert_eq!(
+            render_template(
+                "{branch} to {target}",
+                &[("branch", "{target}"), ("target", "main")]
+            ),
+            "{target} to main"
+        );
+        assert_eq!(render_template("{unknown}", &[]), "{unknown}");
     }
 
     #[test]
