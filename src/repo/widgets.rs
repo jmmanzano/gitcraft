@@ -216,18 +216,28 @@ pub fn file_row_in(
     }
     let y = rect.center().y;
 
-    // Status letter in a small rounded square.
-    let color = status_color(&t, code);
-    let badge = Rect::from_center_size(pos2(rect.left() + 18.0 + shift, y), vec2(16.0, 16.0));
-    painter.rect_filled(badge, CornerRadius::same(3), color.gamma_multiply(0.22));
-    let letter = if code == '?' { 'A' } else { code };
-    painter.text(
-        badge.center(),
-        Align2::CENTER_CENTER,
-        letter.to_string(),
-        theme::semibold(10.5),
-        color,
-    );
+    if code == ' ' {
+        icons::paint(
+            ui,
+            Rect::from_center_size(pos2(rect.left() + 18.0 + shift, y), vec2(15.0, 15.0)),
+            "code",
+            13.0,
+            t.text_faint,
+        );
+    } else {
+        // Status letter in a small rounded square.
+        let color = status_color(&t, code);
+        let badge = Rect::from_center_size(pos2(rect.left() + 18.0 + shift, y), vec2(16.0, 16.0));
+        painter.rect_filled(badge, CornerRadius::same(3), color.gamma_multiply(0.22));
+        let letter = if code == '?' { 'A' } else { code };
+        painter.text(
+            badge.center(),
+            Align2::CENTER_CENTER,
+            letter.to_string(),
+            theme::semibold(10.5),
+            color,
+        );
+    }
 
     // Right edge first, so the name is clipped before it.
     let mut right = rect.right() - 8.0;
