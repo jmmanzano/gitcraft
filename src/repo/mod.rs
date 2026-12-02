@@ -1528,7 +1528,10 @@ impl RepoTab {
 
     fn push(&mut self, ctx: &egui::Context) {
         let Some(current) = self.refs.current.clone() else {
-            self.status = Some(("Push needs a checked-out branch".to_owned(), true));
+            self.status = Some((
+                crate::i18n::tr("Push needs a checked-out branch").to_owned(),
+                true,
+            ));
             return;
         };
         let has_upstream = self
@@ -1556,7 +1559,10 @@ impl RepoTab {
                 ctx,
             ),
             None => {
-                self.status = Some(("This repository has no remote to push to".to_owned(), true))
+                self.status = Some((
+                    crate::i18n::tr("This repository has no remote to push to").to_owned(),
+                    true,
+                ))
             }
         }
     }
@@ -1564,11 +1570,17 @@ impl RepoTab {
     fn commit(&mut self, ctx: &egui::Context) {
         let summary = self.commit_summary.trim();
         if summary.is_empty() {
-            self.status = Some(("Write a commit summary first".to_owned(), true));
+            self.status = Some((
+                crate::i18n::tr("Write a commit summary first").to_owned(),
+                true,
+            ));
             return;
         }
         if !self.work.conflicted.is_empty() {
-            self.status = Some(("Resolve the conflicted files first".to_owned(), true));
+            self.status = Some((
+                crate::i18n::tr("Resolve the conflicted files first").to_owned(),
+                true,
+            ));
             return;
         }
         let mut commit = vec!["commit".to_owned()];
@@ -2596,22 +2608,22 @@ impl RepoTab {
 
             let undo_tip = match self.undo_stack.last() {
                 Some(e) => format!("Undo {} (Ctrl+Z)", e.label),
-                None => "Nothing to undo".to_owned(),
+                None => crate::i18n::tr("Nothing to undo").to_owned(),
             };
             if icons::tool_button(ui, "undo-2", "", idle && !self.undo_stack.is_empty())
                 .on_hover_text(undo_tip)
-                .on_disabled_hover_text("Nothing to undo")
+                .on_disabled_hover_text(crate::i18n::tr("Nothing to undo"))
                 .clicked()
             {
                 acts.push(Action::Undo);
             }
             let redo_tip = match self.redo_stack.last() {
                 Some(e) => format!("Redo {} (Ctrl+Y)", e.label),
-                None => "Nothing to redo".to_owned(),
+                None => crate::i18n::tr("Nothing to redo").to_owned(),
             };
             if icons::tool_button(ui, "redo-2", "", idle && !self.redo_stack.is_empty())
                 .on_hover_text(redo_tip)
-                .on_disabled_hover_text("Nothing to redo")
+                .on_disabled_hover_text(crate::i18n::tr("Nothing to redo"))
                 .clicked()
             {
                 acts.push(Action::Redo);
@@ -2643,13 +2655,17 @@ impl RepoTab {
                 behind,
                 idle && has_remote,
             )
-            .on_hover_text("Fast-forward the current branch (git pull --ff-only)")
+            .on_hover_text(crate::i18n::tr(
+                "Fast-forward the current branch (git pull --ff-only)",
+            ))
             .clicked()
             {
                 acts.push(Action::Pull);
             }
             if icons::tool_button_count(ui, "arrow-up-from-line", "Push", ahead, idle && has_remote)
-                .on_hover_text("Push the current branch (publishes it if it has no upstream yet)")
+                .on_hover_text(crate::i18n::tr(
+                    "Push the current branch (publishes it if it has no upstream yet)",
+                ))
                 .clicked()
             {
                 acts.push(Action::Push);
@@ -2657,52 +2673,54 @@ impl RepoTab {
             widgets::toolbar_separator(ui);
             let head = self.refs.head.clone();
             if icons::tool_button(ui, "git-branch-plus", "Branch", idle && !head.is_empty())
-                .on_hover_text("Create a branch at HEAD")
+                .on_hover_text(crate::i18n::tr("Create a branch at HEAD"))
                 .clicked()
             {
                 acts.push(Action::Dialog(Dialog::create_branch(&head, "HEAD")));
             }
             if icons::tool_button(ui, "archive", "Stash", idle && !self.work.is_clean())
-                .on_hover_text("Stash all changes, untracked files included")
-                .on_disabled_hover_text("No changes to stash")
+                .on_hover_text(crate::i18n::tr(
+                    "Stash all changes, untracked files included",
+                ))
+                .on_disabled_hover_text(crate::i18n::tr("No changes to stash"))
                 .clicked()
             {
                 acts.push(Action::Dialog(Dialog::stash()));
             }
             let terminal = icons::tool_button(ui, "square-terminal", "Terminal", true)
-                .on_hover_text("Terminal in the repository folder");
+                .on_hover_text(crate::i18n::tr("Terminal in the repository folder"));
             if self.terminal_open {
                 widgets::active_underline(ui, terminal.rect, t.accent);
             }
             if terminal.clicked() {
                 acts.push(Action::ToggleTerminal);
             }
-            let search =
-                icons::tool_button(ui, "search", "", true).on_hover_text("Search commits (Ctrl+F)");
+            let search = icons::tool_button(ui, "search", "", true)
+                .on_hover_text(crate::i18n::tr("Search commits (Ctrl+F)"));
             if self.search.open {
                 widgets::active_underline(ui, search.rect, t.accent);
             }
             if search.clicked() {
                 acts.push(Action::ToggleSearch);
             }
-            let open =
-                icons::tool_button(ui, "external-link", "", true).on_hover_text("Open the folder…");
+            let open = icons::tool_button(ui, "external-link", "", true)
+                .on_hover_text(crate::i18n::tr("Open the folder…"));
             egui::Popup::menu(&open)
                 .style(crate::theme::menu_style)
                 .show(|ui| {
                     if ui.button(reveal_label()).clicked() {
                         acts.push(Action::OpenPath(PathBuf::new()));
                     }
-                    if ui.button("Open in editor").clicked() {
+                    if ui.button(crate::i18n::tr("Open in editor")).clicked() {
                         acts.push(Action::OpenInEditor(PathBuf::new()));
                     }
-                    if ui.button("Copy path").clicked() {
+                    if ui.button(crate::i18n::tr("Copy path")).clicked() {
                         ui.ctx().copy_text(self.path.display().to_string());
                     }
                 });
             widgets::toolbar_separator(ui);
             if icons::tool_button(ui, "refresh-cw", "", !self.loading)
-                .on_hover_text("Reload (F5)")
+                .on_hover_text(crate::i18n::tr("Reload (F5)"))
                 .clicked()
             {
                 acts.push(Action::Reload);
@@ -2715,7 +2733,9 @@ impl RepoTab {
                     ui.label(egui::RichText::new(branch).font(crate::theme::medium(12.5)));
                 }
                 None if self.refs.head.is_empty() => {
-                    ui.label(egui::RichText::new("No commits yet").color(t.text_dim));
+                    ui.label(
+                        egui::RichText::new(crate::i18n::tr("No commits yet")).color(t.text_dim),
+                    );
                 }
                 None => {
                     ui.label(
@@ -2740,7 +2760,7 @@ impl RepoTab {
                     format!("{n} branch{} soloed", if n == 1 { "" } else { "es" })
                 };
                 if icons::tool_button(ui, "eye-off", &text, true)
-                    .on_hover_text("Show every branch in the graph again")
+                    .on_hover_text(crate::i18n::tr("Show every branch in the graph again"))
                     .clicked()
                 {
                     acts.push(Action::BranchFilter(branch_filter::Change::Clear));
@@ -2801,8 +2821,10 @@ impl RepoTab {
         if term.has_exited() {
             ui.add_space(12.0);
             ui.vertical_centered(|ui| {
-                ui.label(egui::RichText::new("The shell has exited.").color(t.text_dim));
-                if ui.button("Close").clicked() {
+                ui.label(
+                    egui::RichText::new(crate::i18n::tr("The shell has exited.")).color(t.text_dim),
+                );
+                if ui.button(crate::i18n::tr("Close")).clicked() {
                     acts.push(Action::CloseTerminal(i));
                 }
             });
@@ -2820,48 +2842,52 @@ impl RepoTab {
             ("Undo".into(), "Ctrl+Z".into(), Action::Undo),
             ("Redo".into(), "Ctrl+Y".into(), Action::Redo),
             (
-                "Stash changes".into(),
+                crate::i18n::tr("Stash changes").into(),
                 "stash".into(),
                 Action::Dialog(Dialog::stash()),
             ),
             (
-                "Search commits".into(),
+                crate::i18n::tr("Search commits").into(),
                 "Ctrl+F".into(),
                 Action::ToggleSearch,
             ),
             (
-                "Toggle terminal".into(),
+                crate::i18n::tr("Toggle terminal").into(),
                 "terminal".into(),
                 Action::ToggleTerminal,
             ),
             (
-                "New terminal".into(),
+                crate::i18n::tr("New terminal").into(),
                 "terminal".into(),
                 Action::NewTerminal {
                     shell: None,
                     cwd: None,
                 },
             ),
-            ("Reload".into(), "F5".into(), Action::Reload),
+            (
+                crate::i18n::tr("Reload").into(),
+                "F5".into(),
+                Action::Reload,
+            ),
             (
                 reveal_label().into(),
                 "folder".into(),
                 Action::OpenPath(PathBuf::new()),
             ),
             (
-                "Open in editor".into(),
+                crate::i18n::tr("Open in editor").into(),
                 "folder".into(),
                 Action::OpenInEditor(PathBuf::new()),
             ),
         ];
         if !self.refs.head.is_empty() {
             items.push((
-                "Create branch".into(),
+                crate::i18n::tr("Create branch").into(),
                 "branch".into(),
                 Action::Dialog(Dialog::create_branch(&self.refs.head, "HEAD")),
             ));
             items.push((
-                "Create tag".into(),
+                crate::i18n::tr("Create tag").into(),
                 "tag".into(),
                 Action::Dialog(Dialog::tag(&self.refs.head, "HEAD", self.default_remote())),
             ));

@@ -107,11 +107,13 @@ impl RepoTab {
                     for (tab, label) in [(FileTab::History, "History"), (FileTab::Blame, "Blame")] {
                         let on = view.tab == tab;
                         let b = ui.add(
-                            egui::Button::new(egui::RichText::new(label).color(if on {
-                                t.text
-                            } else {
-                                t.text_dim
-                            }))
+                            egui::Button::new(
+                                egui::RichText::new(crate::i18n::tr(label)).color(if on {
+                                    t.text
+                                } else {
+                                    t.text_dim
+                                }),
+                            )
                             .frame_when_inactive(on),
                         );
                         if on {
@@ -155,7 +157,10 @@ impl RepoTab {
         };
         if commits.is_empty() {
             ui.centered_and_justified(|ui| {
-                ui.label(egui::RichText::new("No commits touch this file yet.").color(t.text_dim));
+                ui.label(
+                    egui::RichText::new(crate::i18n::tr("No commits touch this file yet."))
+                        .color(t.text_dim),
+                );
             });
             return;
         }
@@ -192,7 +197,7 @@ impl RepoTab {
                     let when = p.text(
                         pos2(hash.left() - 16.0, mid),
                         Align2::RIGHT_CENTER,
-                        git::relative_time(c.time, now),
+                        crate::i18n::relative_time(c.time, now),
                         FontId::proportional(11.5),
                         t.text_dim,
                     );
@@ -296,7 +301,7 @@ impl RepoTab {
                             p.text(
                                 pos2(gutter.left() + 10.0, mid),
                                 Align2::LEFT_CENTER,
-                                "Not committed yet",
+                                crate::i18n::tr("Not committed yet"),
                                 small,
                                 t.warning,
                             );
@@ -315,7 +320,7 @@ impl RepoTab {
                             let when = p.text(
                                 pos2(gutter.right() - 8.0, mid),
                                 Align2::RIGHT_CENTER,
-                                git::relative_time(line.time, now),
+                                crate::i18n::relative_time(line.time, now),
                                 small.clone(),
                                 t.text_faint,
                             );
@@ -336,7 +341,7 @@ impl RepoTab {
                         let gutter_resp = gutter_resp.on_hover_text(format!(
                             "{} · {}\n{}\nClick to show the commit",
                             line.author,
-                            git::relative_time(line.time, now),
+                            crate::i18n::relative_time(line.time, now),
                             line.summary
                         ));
                         if gutter_resp.clicked() {

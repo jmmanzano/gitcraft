@@ -131,7 +131,7 @@ pub fn ui(ui: &mut Ui) {
     let heading = |ui: &mut Ui, text: &str| {
         ui.add_space(10.0);
         ui.label(
-            RichText::new(text.to_uppercase())
+            RichText::new(crate::i18n::tr(text).to_uppercase())
                 .font(theme::semibold(10.5))
                 .color(t.text_faint),
         );
@@ -147,7 +147,8 @@ pub fn ui(ui: &mut Ui) {
                 ui.label(RichText::new("•").color(t.text_faint));
                 ui.add(
                     egui::Label::new(
-                        RichText::new(point.replace("Ctrl", command())).color(t.text_dim),
+                        RichText::new(crate::i18n::tr(point).replace("Ctrl", command()))
+                            .color(t.text_dim),
                     )
                     .wrap(),
                 );
@@ -158,7 +159,14 @@ pub fn ui(ui: &mut Ui) {
     ui.add_space(8.0);
     ui.separator();
     for (title, keys) in SHORTCUTS {
-        heading(ui, &format!("{title} shortcuts"));
+        heading(
+            ui,
+            &if crate::i18n::is_spanish() {
+                format!("Atajos: {}", crate::i18n::tr(title))
+            } else {
+                format!("{title} shortcuts")
+            },
+        );
         egui::Grid::new(("manual_keys", *title))
             .num_columns(2)
             .spacing([16.0, 6.0])
@@ -174,7 +182,7 @@ pub fn ui(ui: &mut Ui) {
                             key_chip(ui, &part.replace("Cmd", command()));
                         }
                     });
-                    ui.label(RichText::new(*what).color(t.text_dim));
+                    ui.label(RichText::new(crate::i18n::tr(what)).color(t.text_dim));
                     ui.end_row();
                 }
             });

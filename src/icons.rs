@@ -122,6 +122,7 @@ pub fn tool_button_count(
     count: u32,
     enabled: bool,
 ) -> Response {
+    let label = crate::i18n::tr(label);
     // Painted by hand at a fixed size: egui's button adds its border's width only while the
     // frame shows, so hovering one pushed the rest of the toolbar sideways.
     const PAD: f32 = 10.0;
@@ -211,7 +212,7 @@ pub fn small_button(ui: &mut Ui, icon: &str, tooltip: &str) -> Response {
         t.icon
     };
     paint(ui, rect, icon, 14.0, tint);
-    resp.on_hover_text(tooltip)
+    resp.on_hover_text(crate::i18n::tr(tooltip))
 }
 
 /// An icon-only button of the window's title bar, a size up from [`small_button`].
@@ -223,7 +224,7 @@ pub fn bar_button(ui: &mut Ui, icon: &str, tooltip: &str) -> Response {
     }
     let tint = if resp.hovered() { t.text } else { t.icon };
     paint(ui, rect, icon, 17.0, tint);
-    resp.on_hover_text(tooltip)
+    resp.on_hover_text(crate::i18n::tr(tooltip))
 }
 
 /// An icon laid out inline, like a label.

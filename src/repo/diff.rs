@@ -577,10 +577,10 @@ impl RepoTab {
             DiffKey::Work(file) => (
                 file.path.clone(),
                 match file.area {
-                    Area::Staged => "Staged changes".to_owned(),
-                    Area::Unstaged => "Unstaged changes".to_owned(),
-                    Area::Untracked => "New file".to_owned(),
-                    Area::Conflicted => "Conflicted".to_owned(),
+                    Area::Staged => crate::i18n::tr("Staged changes").to_owned(),
+                    Area::Unstaged => crate::i18n::tr("Unstaged changes").to_owned(),
+                    Area::Untracked => crate::i18n::tr("New file").to_owned(),
+                    Area::Conflicted => crate::i18n::tr("Conflicted").to_owned(),
                 },
             ),
             DiffKey::Range { from, to, path } => (path.clone(), self.range_label(from, to)),
@@ -671,7 +671,7 @@ impl RepoTab {
                                 .color(t.text_dim)
                                 .small(),
                         )
-                        .on_hover_text("Position in file history, newest first");
+                        .on_hover_text(crate::i18n::tr("Position in file history, newest first"));
                         ui.add_enabled_ui(index > 0, |ui| {
                             if (icons::small_button(
                                 ui,
@@ -704,7 +704,10 @@ impl RepoTab {
                                 }
                                 _ => ("Stage file", vec!["add", "--", &file.path]),
                             };
-                            if ui.add_enabled(idle, egui::Button::new(label)).clicked() {
+                            if ui
+                                .add_enabled(idle, egui::Button::new(crate::i18n::tr(label)))
+                                .clicked()
+                            {
                                 acts.push(Action::Ops {
                                     label: label.to_owned(),
                                     ops: ops(&[&args]),
@@ -733,8 +736,8 @@ impl RepoTab {
                                     }
                                 }
                                 if ui
-                                    .button("Clear")
-                                    .on_hover_text("Unselect the lines")
+                                    .button(crate::i18n::tr("Clear"))
+                                    .on_hover_text(crate::i18n::tr("Unselect the lines"))
                                     .clicked()
                                 {
                                     clear = true;
@@ -863,7 +866,7 @@ impl RepoTab {
                 } else {
                     "No textual changes"
                 };
-                ui.label(egui::RichText::new(msg).color(t.text_dim));
+                ui.label(egui::RichText::new(crate::i18n::tr(msg)).color(t.text_dim));
             });
             return;
         }
@@ -1113,7 +1116,10 @@ impl RepoTab {
             .style(crate::theme::menu_style)
             .show(|ui| {
                 if ui
-                    .add_enabled(selected_text.is_some(), egui::Button::new("Copy"))
+                    .add_enabled(
+                        selected_text.is_some(),
+                        egui::Button::new(crate::i18n::tr("Copy")),
+                    )
                     .clicked()
                     && let Some(text) = &selected_text
                 {
@@ -1590,7 +1596,7 @@ fn image_view(ui: &mut Ui, images: &ImagePair) {
         ]) {
             col.vertical_centered(|ui| {
                 ui.label(
-                    egui::RichText::new(label)
+                    egui::RichText::new(crate::i18n::tr(label))
                         .font(theme::semibold(12.0))
                         .color(t.text_dim),
                 );
