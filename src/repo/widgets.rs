@@ -518,6 +518,27 @@ pub fn terminal_tabs(
     });
 }
 
+/// A file action and its shortcut. While the menu is open the shortcut applies to
+/// this menu's file, even when another file's diff is selected.
+pub fn file_view_menu_item(ui: &mut Ui, label: &str, key: egui::Key) -> bool {
+    let command = if cfg!(target_os = "macos") {
+        "Cmd"
+    } else {
+        "Ctrl"
+    };
+    let shortcut = format!("{command}+Shift+{}", key.name());
+    let clicked = ui
+        .add(egui::Button::new(crate::i18n::tr(label)).shortcut_text(shortcut))
+        .clicked();
+    let pressed = ui.input(|i| {
+        i.modifiers.command && i.modifiers.shift && !i.modifiers.alt && i.key_pressed(key)
+    });
+    if pressed {
+        ui.close();
+    }
+    clicked || pressed
+}
+
 /// Right-click menu for a file of the working tree or a commit: open it, its folder, copy path.
 /// Right-click menu of a file. `rev`: the commit it is shown in (history and blame start there);
 /// `ignorable`: a working-tree file that can be added to `.gitignore`.
@@ -546,14 +567,14 @@ pub fn file_menu(
                 ));
             }
             ui.separator();
-            if ui.button(crate::i18n::tr("File history")).clicked() {
+            if file_view_menu_item(ui, "File history", egui::Key::H) {
                 acts.push(Action::FileView {
                     path: path.to_owned(),
                     rev: rev.map(str::to_owned),
                     tab: FileTab::History,
                 });
             }
-            if ui.button("Blame").clicked() {
+            if file_view_menu_item(ui, "Blame", egui::Key::B) {
                 acts.push(Action::FileView {
                     path: path.to_owned(),
                     rev: rev.map(str::to_owned),

@@ -104,6 +104,12 @@ const SHORTCUTS: &[(&str, &[(&str, &str)])] = &[
         "Changes",
         &[
             ("Cmd+Enter", "Commit (from the message fields)"),
+            ("Alt+1", "Focus the changed files list"),
+            ("↑ / ↓", "Select a file, or scroll the focused diff"),
+            ("Alt+2", "Focus the open diff"),
+            ("Tab", "Switch between changed files and the diff"),
+            ("Cmd+Shift+H", "Open the file history"),
+            ("Cmd+Shift+B", "Open the file blame"),
             ("Alt+↑ / Alt+↓", "Previous / next change in a diff"),
             (
                 "Click / Shift+click",

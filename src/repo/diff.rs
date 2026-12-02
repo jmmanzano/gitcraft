@@ -628,6 +628,19 @@ impl RepoTab {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     icons::inline(ui, "file-diff", 16.0, t.icon);
+                    if self.diff_keys && !self.keys_blocked && !ui.ctx().egui_wants_keyboard_input()
+                    {
+                        let hint = if self.has_file_navigation() {
+                            "Diff · ↑/↓ · Tab: files"
+                        } else {
+                            "Diff · ↑/↓"
+                        };
+                        ui.label(
+                            egui::RichText::new(crate::i18n::tr(hint))
+                                .small()
+                                .color(t.accent),
+                        );
+                    }
                     let title = ui.add(
                         egui::Label::new(egui::RichText::new(&path).font(theme::medium(13.0)))
                             .sense(Sense::click()),
@@ -979,6 +992,9 @@ impl RepoTab {
                 Sense::click_and_drag(),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let focus_diff = ui.input(|i| {
+            i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| body.contains(p))
+        });
         // Under the lines, so dragging over them selects text (a click still picks a line).
         let text_drag = ui.interact(
             body,
@@ -988,6 +1004,27 @@ impl RepoTab {
         let mut scroll = egui::ScrollArea::both()
             .id_salt(("diff_scroll", &path, split))
             .auto_shrink(false);
+        if self.diff_keys
+            && !self.keys_blocked
+            && self.dialog.is_none()
+            && !ui.ctx().egui_wants_keyboard_input()
+        {
+            let direction = ui.input(|i| {
+                if i.modifiers.any() {
+                    0.0
+                } else if i.key_pressed(egui::Key::ArrowUp) {
+                    -1.0
+                } else if i.key_pressed(egui::Key::ArrowDown) {
+                    1.0
+                } else {
+                    0.0
+                }
+            });
+            if direction != 0.0 {
+                scroll = scroll
+                    .vertical_scroll_offset((view.scroll_y + direction * LINE_H * 3.0).max(0.0));
+            }
+        }
         if jump != 0
             && let Some(y) = jump_target(&runs, view.scroll_y, jump)
         {
@@ -1105,6 +1142,9 @@ impl RepoTab {
         }
         if let Some(line) = open_at.and_then(|i| editor_line(&data.lines, i)) {
             acts.push(Action::OpenInEditorAt(path.clone().into(), line));
+        }
+        if focus_diff {
+            acts.push(Action::FocusDiff);
         }
         // Where the menu was opened, kept while it is open.
         let menu_line = ui.id().with("diff-menu-line");

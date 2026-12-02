@@ -1273,6 +1273,16 @@ impl eframe::App for App {
             }
         }
 
+        // egui resolves Tab and arrow focus while widgets are drawn, including the tab strip
+        // above the repository. Let the active repository claim its pane navigation first.
+        if let Some(Tab::Repo(repo)) = self.tabs.get_mut(self.active) {
+            repo.keys_blocked = self.palette.is_some()
+                || self.manual_open
+                || self.clone_form.is_some()
+                || self.askpass.is_some();
+            repo.prepare_pane_keys(&ctx);
+        }
+
         egui::Panel::top("tabs")
             .frame(
                 egui::Frame::new()

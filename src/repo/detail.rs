@@ -32,6 +32,13 @@ impl RepoTab {
         let stash = self.stash_view.and_then(|i| self.stashes.get(i)).cloned();
         let title = if stash.is_some() { "Stash" } else { "Commit" };
         widgets::panel_header(ui, title, |ui| {
+            if self.work_keys && !self.keys_blocked && !ui.ctx().egui_wants_keyboard_input() {
+                ui.label(
+                    RichText::new(crate::i18n::tr("Files · ↑/↓ · Tab: diff"))
+                        .small()
+                        .color(t.accent),
+                );
+            }
             if let Some(stash) = &stash {
                 let more = icons::small_button(ui, "chevron-down", "Apply, pop or drop");
                 egui::Popup::menu(&more)
@@ -313,10 +320,20 @@ impl RepoTab {
                 selected,
                 RowExtra::Stats(f.added, f.removed),
             );
+            self.track_detail_file(&key, &r.row);
             widgets::file_menu(&r.row, &f.path, rev, false, acts);
             if r.row.clicked() {
+                acts.push(Action::FocusDetailFile(key.clone()));
                 acts.push(Action::OpenDiff(key));
             }
+        }
+    }
+
+    /// Record the rows actually drawn, preserving tree order and collapsed folders.
+    fn track_detail_file(&self, key: &DiffKey, row: &egui::Response) {
+        self.visible_detail_files.borrow_mut().push(key.clone());
+        if self.detail_scroll_to.as_ref() == Some(key) {
+            row.scroll_to_me(Some(egui::Align::Center));
         }
     }
 
@@ -408,11 +425,14 @@ impl RepoTab {
                     RowExtra::Stats(f.added, f.removed)
                 },
             );
+            if f.status != ' ' {
+                self.track_detail_file(&k, &r.row);
+            }
             if f.status == ' ' {
                 egui::Popup::context_menu(&r.row)
                     .style(crate::theme::menu_style)
                     .show(|ui| {
-                        if ui.button(crate::i18n::tr("File history")).clicked() {
+                        if widgets::file_view_menu_item(ui, "File history", Key::H) {
                             acts.push(Action::FileView {
                                 path: f.path.clone(),
                                 rev: rev.map(str::to_owned),
@@ -434,6 +454,7 @@ impl RepoTab {
                         tab: super::file_view::FileTab::Blame,
                     });
                 } else {
+                    acts.push(Action::FocusDetailFile(k.clone()));
                     acts.push(Action::OpenDiff(k));
                 }
             }
@@ -565,7 +586,15 @@ impl RepoTab {
     fn changes_panel(&mut self, ui: &mut Ui, acts: &mut Vec<Action>) {
         let t = Tokens::get(ui.ctx());
         let idle = self.busy_op.is_none();
-        widgets::panel_header(ui, "Changes", |_| {});
+        widgets::panel_header(ui, "Changes", |ui| {
+            if self.work_keys && !self.keys_blocked && !ui.ctx().egui_wants_keyboard_input() {
+                ui.label(
+                    RichText::new(crate::i18n::tr("Files · ↑/↓ · Tab: diff"))
+                        .small()
+                        .color(t.accent),
+                );
+            }
+        });
 
         // The commit box stays at the bottom.
         egui::Panel::bottom("commit_box")
@@ -720,6 +749,9 @@ impl RepoTab {
             selected,
             RowExtra::Buttons(buttons),
         );
+        if self.work_scroll_to.as_ref() == Some(f) {
+            r.row.scroll_to_me(Some(egui::Align::Center));
+        }
         if f.code != 'D' {
             widgets::file_menu(&r.row, &f.path, None, true, acts);
         }
@@ -728,7 +760,10 @@ impl RepoTab {
             None if double_stages && r.row.double_clicked() && !buttons.is_empty() => {
                 RowClick::Button(buttons.len() - 1)
             }
-            None if r.row.clicked() => RowClick::Open,
+            None if r.row.clicked() => {
+                acts.push(Action::FocusWorkFile(f.clone()));
+                RowClick::Open
+            }
             None => RowClick::None,
         }
     }

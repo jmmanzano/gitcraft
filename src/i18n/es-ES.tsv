@@ -473,3 +473,12 @@ Renames {branch} on this computer; its remote copy keeps its name.	Cambia el nom
 Sign in to {host}	Iniciar sesión en {host}
 Create {noun}	Crear {noun}
 {branch} → {base} (the branch is pushed first)	{branch} → {base} (primero se hace push de la rama)
+Focus the changed files list	Enfocar la lista de archivos modificados
+Select a file, or scroll the focused diff	Seleccionar un archivo o desplazar el diff enfocado
+Focus the open diff	Enfocar el diff abierto
+Open the file history	Abrir el historial del archivo
+Open the file blame	Abrir el blame del archivo
+Files · ↑/↓ · Tab: diff	Archivos · ↑/↓ · Tab: diff
+Diff · ↑/↓ · Tab: files	Diff · ↑/↓ · Tab: archivos
+Switch between changed files and the diff	Cambiar entre los archivos modificados y el diff
+Diff · ↑/↓	Diff · ↑/↓
