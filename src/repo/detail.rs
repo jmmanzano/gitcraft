@@ -88,6 +88,8 @@ impl RepoTab {
 
         // Taken out while the pane borrows `self`; put back after it.
         let mut reword = self.reword.take();
+        let mut snapshot_tab = self.snapshot_tab;
+        let mut snapshot_filter = std::mem::take(&mut self.snapshot_filter);
         // "Edit message…" from the commit's menu, now that its details are here.
         let wants_edit = self.edit_message.as_deref() == Some(detail.hash.as_str());
         if wants_edit {
@@ -247,17 +249,43 @@ impl RepoTab {
                             });
                     });
 
-                let note = (detail.parents.len() > 1).then_some("vs. first parent");
-                files_header(ui, &detail.files, note);
-                ui.spacing_mut().item_spacing.y = 0.0;
-                self.file_list(ui, acts, &detail.files, Some(&detail.hash), |path| {
-                    DiffKey::Commit {
-                        hash: detail.hash.clone(),
-                        path: path.to_owned(),
+                ui.horizontal(|ui| {
+                    for (snapshot, label) in [(false, "Changed files"), (true, "All files")] {
+                        let on = snapshot_tab == snapshot;
+                        let response = ui.selectable_label(on, label);
+                        if on { widgets::active_underline(ui, response.rect, t.accent); }
+                        if response.clicked() { snapshot_tab = snapshot; }
                     }
                 });
+                ui.spacing_mut().item_spacing.y = 0.0;
+                if snapshot_tab {
+                    match &detail.snapshot_files {
+                        Ok(files) => {
+                            ui.add(egui::TextEdit::singleline(&mut snapshot_filter)
+                                .hint_text("Search file names")
+                                .desired_width(ui.available_width()));
+                            let filter = snapshot_filter.to_lowercase();
+                            let matching: Vec<_> = files.iter().filter(|file| filename_matches(&file.path, &filter)).collect();
+                            ui.label(RichText::new(format!("{} files", matching.len())).color(t.text_dim));
+                            if matching.is_empty() && !filter.is_empty() {
+                                ui.label(RichText::new("No matching files").color(t.text_dim));
+                            }
+                            let tree = FileTree::from_files(matching);
+                            self.file_tree(ui, acts, &tree, "", 0, Some(&detail.hash), !filter.is_empty(), &|path| DiffKey::Commit { hash: detail.hash.clone(), path: path.to_owned() });
+                        }
+                        Err(error) => { ui.colored_label(t.danger, error); }
+                    }
+                } else {
+                    let note = (detail.parents.len() > 1).then_some("vs. first parent");
+                    files_header(ui, &detail.files, note);
+                    self.file_list(ui, acts, &detail.files, Some(&detail.hash), |path| {
+                        DiffKey::Commit { hash: detail.hash.clone(), path: path.to_owned() }
+                    });
+                }
             });
         self.reword = reword;
+        self.snapshot_tab = snapshot_tab;
+        self.snapshot_filter = snapshot_filter;
     }
 
     /// Changed files, each opening its diff (`key`) when clicked; `rev`: where the files are,
@@ -272,7 +300,7 @@ impl RepoTab {
     ) {
         if Settings::get(ui.ctx()).files_as_tree {
             let tree = FileTree::build(files);
-            return self.file_tree(ui, acts, &tree, "", 0, rev, &key);
+            return self.file_tree(ui, acts, &tree, "", 0, rev, false, &key);
         }
         for f in files {
             let key = key(&f.path);
@@ -302,6 +330,7 @@ impl RepoTab {
         parent: &str,
         depth: usize,
         rev: Option<&str>,
+        expand: bool,
         key: &dyn Fn(&str) -> DiffKey,
     ) {
         let t = Tokens::get(ui.ctx());
@@ -337,7 +366,7 @@ impl RepoTab {
             icons::paint(
                 ui,
                 Rect::from_center_size(pos2(x + 12.0, y), vec2(12.0, 12.0)),
-                if open {
+                if open || expand {
                     "chevron-down"
                 } else {
                     "chevron-right"
@@ -359,8 +388,8 @@ impl RepoTab {
                 egui::FontId::proportional(12.5),
                 t.text_dim,
             );
-            if open {
-                self.file_tree(ui, acts, sub, &path, depth + 1, rev, key);
+            if open || expand {
+                self.file_tree(ui, acts, sub, &path, depth + 1, rev, expand, key);
             }
         }
         for f in &folder.files {
@@ -373,11 +402,40 @@ impl RepoTab {
                 f.old_path.as_deref(),
                 Some(indent + 16.0),
                 selected,
-                RowExtra::Stats(f.added, f.removed),
+                if f.status == ' ' {
+                    RowExtra::Buttons(&[])
+                } else {
+                    RowExtra::Stats(f.added, f.removed)
+                },
             );
-            widgets::file_menu(&r.row, &f.path, rev, false, acts);
+            if f.status == ' ' {
+                egui::Popup::context_menu(&r.row)
+                    .style(crate::theme::menu_style)
+                    .show(|ui| {
+                        if ui.button("File history").clicked() {
+                            acts.push(Action::FileView {
+                                path: f.path.clone(),
+                                rev: rev.map(str::to_owned),
+                                tab: super::file_view::FileTab::History,
+                            });
+                        }
+                        if ui.button("Copy path").clicked() {
+                            ui.ctx().copy_text(f.path.clone());
+                        }
+                    });
+            } else {
+                widgets::file_menu(&r.row, &f.path, rev, false, acts);
+            }
             if r.row.clicked() {
-                acts.push(Action::OpenDiff(k));
+                if f.status == ' ' {
+                    acts.push(Action::FileView {
+                        path: f.path.clone(),
+                        rev: rev.map(str::to_owned),
+                        tab: super::file_view::FileTab::Blame,
+                    });
+                } else {
+                    acts.push(Action::OpenDiff(k));
+                }
             }
         }
     }
@@ -849,6 +907,15 @@ fn discard_dialog(f: &StatusFile) -> Dialog {
 /// How much further in each level of a file tree is.
 const TREE_INDENT: f32 = 14.0;
 
+/// Match only the final path component, regardless of letter case.
+fn filename_matches(path: &str, lowercase_filter: &str) -> bool {
+    path.rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .to_lowercase()
+        .contains(lowercase_filter)
+}
+
 /// Changed files grouped by folder, for the tree view.
 #[derive(Default)]
 struct FileTree<'a> {
@@ -858,6 +925,10 @@ struct FileTree<'a> {
 
 impl<'a> FileTree<'a> {
     fn build(files: &'a [ChangedFile]) -> Self {
+        Self::from_files(files.iter())
+    }
+
+    fn from_files(files: impl IntoIterator<Item = &'a ChangedFile>) -> Self {
         let mut root = FileTree::default();
         for f in files {
             let mut node = &mut root;
@@ -1065,4 +1136,18 @@ fn reword_editor(ui: &mut Ui, reword: &mut Reword) -> Option<bool> {
         out = Some(false);
     }
     out
+}
+
+#[cfg(test)]
+mod filename_search_tests {
+    use super::filename_matches;
+
+    #[test]
+    fn matches_file_name_but_not_its_directory() {
+        assert!(filename_matches("src/Folder/Report.RS", "report"));
+        assert!(filename_matches("src/Folder/Report.RS", ".rs"));
+        assert!(!filename_matches("src/Folder/Report.RS", "folder"));
+        assert!(!filename_matches("src/Folder/Report.RS", "src/"));
+        assert!(filename_matches("src/Folder/Report.RS", ""));
+    }
 }

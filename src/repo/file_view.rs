@@ -59,6 +59,16 @@ impl FileView {
     }
 }
 
+/// Locate an open diff in the history, including the path it had before a rename.
+pub(super) fn history_position(commits: &[FileCommit], key: &DiffKey) -> Option<usize> {
+    let DiffKey::Commit { hash, path } = key else {
+        return None;
+    };
+    commits
+        .iter()
+        .position(|commit| commit.hash == *hash && commit.path == *path)
+}
+
 /// Runs `git blame` and colours the lines; on a background thread.
 pub(crate) fn load_blame(
     repo: &Path,
@@ -394,4 +404,55 @@ fn error(ui: &mut Ui, e: &str) {
         ui.add_space(12.0);
         ui.colored_label(t.danger, e);
     });
+}
+
+#[cfg(test)]
+mod history_navigation_tests {
+    use super::*;
+
+    #[test]
+    fn locates_commits_using_the_path_at_each_revision() {
+        let commits = vec![
+            FileCommit {
+                hash: "new".into(),
+                path: "new.rs".into(),
+                ..Default::default()
+            },
+            FileCommit {
+                hash: "old".into(),
+                path: "old.rs".into(),
+                ..Default::default()
+            },
+        ];
+        assert_eq!(
+            history_position(
+                &commits,
+                &DiffKey::Commit {
+                    hash: "old".into(),
+                    path: "old.rs".into()
+                }
+            ),
+            Some(1)
+        );
+        assert_eq!(
+            history_position(
+                &commits,
+                &DiffKey::Commit {
+                    hash: "old".into(),
+                    path: "new.rs".into()
+                }
+            ),
+            None
+        );
+        assert_eq!(
+            history_position(
+                &commits,
+                &DiffKey::Commit {
+                    hash: "other".into(),
+                    path: "old.rs".into()
+                }
+            ),
+            None
+        );
+    }
 }

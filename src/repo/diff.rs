@@ -594,6 +594,22 @@ impl RepoTab {
             settings.diff_whole_file,
         );
         let mut clear = false;
+        let history_keys =
+            if !self.keys_blocked && self.dialog.is_none() && !ui.ctx().egui_wants_keyboard_input()
+            {
+                ui.input(|i| {
+                    let alt_only = i.modifiers.alt
+                        && !i.modifiers.ctrl
+                        && !i.modifiers.shift
+                        && !i.modifiers.mac_cmd;
+                    (
+                        alt_only && i.key_pressed(egui::Key::ArrowLeft),
+                        alt_only && i.key_pressed(egui::Key::ArrowRight),
+                    )
+                })
+            } else {
+                (false, false)
+            };
         // -1 / 1: to the change before / after what is on screen.
         let mut jump: i32 = 0;
         if !self.keys_blocked && !ui.ctx().egui_wants_keyboard_input() {
@@ -626,6 +642,53 @@ impl RepoTab {
                     // Lines picked bring their buttons, with no room left for the origin.
                     if !(partial && chosen > 0) {
                         widgets::chip(ui, &origin, t.text_dim);
+                    }
+                    // A diff opened from file history keeps that history behind it.
+                    if let Some((commits, index)) = self.file_view.as_ref().and_then(|file| {
+                        let commits = file.history.as_ref()?.as_ref().ok()?;
+                        let index = super::file_view::history_position(commits, &view.key)?;
+                        Some((commits, index))
+                    }) {
+                        ui.add_space(8.0);
+                        ui.add_enabled_ui(index + 1 < commits.len(), |ui| {
+                            if (icons::small_button(
+                                ui,
+                                "chevron-left",
+                                "Previous commit for this file (older, Alt+Left)",
+                            )
+                            .clicked()
+                                || history_keys.0)
+                                && let Some(commit) = commits.get(index + 1)
+                            {
+                                acts.push(Action::OpenDiff(DiffKey::Commit {
+                                    hash: commit.hash.clone(),
+                                    path: commit.path.clone(),
+                                }));
+                            }
+                        });
+                        ui.label(
+                            egui::RichText::new(format!("{} / {}", index + 1, commits.len()))
+                                .color(t.text_dim)
+                                .small(),
+                        )
+                        .on_hover_text("Position in file history, newest first");
+                        ui.add_enabled_ui(index > 0, |ui| {
+                            if (icons::small_button(
+                                ui,
+                                "chevron-right",
+                                "Next commit for this file (newer, Alt+Right)",
+                            )
+                            .clicked()
+                                || history_keys.1)
+                                && let Some(commit) =
+                                    index.checked_sub(1).and_then(|i| commits.get(i))
+                            {
+                                acts.push(Action::OpenDiff(DiffKey::Commit {
+                                    hash: commit.hash.clone(),
+                                    path: commit.path.clone(),
+                                }));
+                            }
+                        });
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if icons::small_button(ui, "x", "Close (Esc)").clicked() {

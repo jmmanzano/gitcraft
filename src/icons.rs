@@ -24,6 +24,7 @@ const SOURCES: &[(&str, &str)] = icons![
     "book-open",
     "check",
     "chevron-down",
+    "chevron-left",
     "chevron-right",
     "chevron-up",
     "circle-alert",
