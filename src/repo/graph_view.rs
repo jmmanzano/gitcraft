@@ -229,7 +229,11 @@ impl RepoTab {
         }
 
         // Keyboard navigation (only when no text field has focus).
-        if !ui.ctx().egui_wants_keyboard_input() && self.dialog.is_none() {
+        if !ui.ctx().egui_wants_keyboard_input()
+            && self.dialog.is_none()
+            && !self.keys_blocked
+            && !(self.work_keys && self.has_file_navigation())
+        {
             let (up, down) =
                 ui.input(|i| (i.key_pressed(Key::ArrowUp), i.key_pressed(Key::ArrowDown)));
             let current = self.selected.unwrap_or(0);

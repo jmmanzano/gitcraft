@@ -14,6 +14,7 @@ mod rebase;
 mod sidebar;
 pub(crate) mod widgets;
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -38,6 +39,27 @@ pub use widgets::primary_button;
 
 /// Hash of the pseudo-commit that stands for uncommitted changes at the top of the graph.
 pub(crate) const WIP_HASH: &str = "\u{0}wip";
+/// Alt can change the logical digit on some keyboard layouts (notably macOS).
+fn physical_or_logical_key(input: &egui::InputState, key: Key) -> bool {
+    input.events.iter().any(|event| {
+        matches!(event,
+        egui::Event::Key { key: logical, physical_key, pressed: true, .. }
+            if *logical == key || *physical_key == Some(key))
+    })
+}
+
+/// Pick a visible file without wrapping at the ends of the list.
+fn file_navigation_index(current: Option<usize>, len: usize, up: bool, down: bool) -> usize {
+    debug_assert!(len > 0);
+    match (current, up, down) {
+        (Some(i), true, _) => i.saturating_sub(1),
+        (Some(i), _, true) => (i + 1).min(len - 1),
+        (Some(i), _, _) => i,
+        (None, true, _) => len - 1,
+        _ => 0,
+    }
+}
+
 /// History deeper than this isn't loaded by scrolling or searching.
 const MAX_HISTORY: usize = 100_000;
 /// An operation that takes longer than this gets a notification when it ends.
@@ -300,6 +322,9 @@ pub(crate) enum Action {
     SelectHash(String),
     SelectStash(usize),
     OpenDiff(DiffKey),
+    FocusWorkFile(StatusFile),
+    FocusDetailFile(DiffKey),
+    FocusDiff,
     CloseDiff,
     Ops {
         label: String,
@@ -457,6 +482,14 @@ pub struct RepoTab {
     snapshot_tab: bool,
     snapshot_filter: String,
     diff: Option<DiffView>,
+    /// Keyboard navigation in the file list and its diff.
+    work_keys: bool,
+    work_key_file: Option<StatusFile>,
+    work_scroll_to: Option<StatusFile>,
+    visible_detail_files: RefCell<Vec<DiffKey>>,
+    detail_key_file: Option<DiffKey>,
+    detail_scroll_to: Option<DiffKey>,
+    diff_keys: bool,
     compare: Option<Compare>,
     compare_requests: u64,
     file_view: Option<file_view::FileView>,
@@ -562,6 +595,13 @@ impl RepoTab {
             snapshot_tab: false,
             snapshot_filter: String::new(),
             diff: None,
+            work_keys: false,
+            work_key_file: None,
+            work_scroll_to: None,
+            visible_detail_files: RefCell::new(Vec::new()),
+            detail_key_file: None,
+            detail_scroll_to: None,
+            diff_keys: false,
             compare: None,
             compare_requests: 0,
             file_view: None,
@@ -2116,7 +2156,23 @@ impl RepoTab {
             Action::SelectHash(hash) => self.goto(&hash, ctx),
             Action::SelectStash(i) => self.select_stash(i, ctx),
             Action::OpenDiff(key) => self.open_diff(key, ctx),
+            Action::FocusWorkFile(file) => {
+                self.work_keys = true;
+                self.diff_keys = false;
+                self.work_key_file = Some(file);
+            }
+            Action::FocusDetailFile(key) => {
+                self.work_keys = true;
+                self.diff_keys = false;
+                self.detail_key_file = Some(key);
+            }
+            Action::FocusDiff => {
+                self.work_keys = false;
+                self.diff_keys = true;
+            }
             Action::CloseDiff => {
+                self.work_keys = false;
+                self.diff_keys = false;
                 self.diff = None;
                 self.conflict = None;
             }
@@ -2503,6 +2559,32 @@ impl RepoTab {
         }
     }
 
+    fn has_file_navigation(&self) -> bool {
+        (self.selected.is_some_and(|row| self.is_wip(row)) && self.compare.is_none())
+            || !self.visible_detail_files.borrow().is_empty()
+    }
+
+    /// Prevent egui from moving focus before the repository panes handle their keys.
+    pub(crate) fn prepare_pane_keys(&self, ctx: &egui::Context) {
+        if self.keys_blocked || self.dialog.is_some() || ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        let files = self.has_file_navigation();
+        let active = (self.work_keys && files) || (self.diff_keys && self.diff.is_some());
+        let navigation = ctx.input(|i| {
+            !i.modifiers.any()
+                && (i.key_pressed(Key::ArrowUp)
+                    || i.key_pressed(Key::ArrowDown)
+                    || (files
+                        && self.diff.is_some()
+                        && self.conflict.is_none()
+                        && i.key_pressed(Key::Tab)))
+        });
+        if active && navigation {
+            ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+        }
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.poll(&ctx);
@@ -2521,6 +2603,10 @@ impl RepoTab {
                     i.modifiers.command && i.key_pressed(Key::F),
                 )
             });
+            if esc {
+                self.work_keys = false;
+                self.diff_keys = false;
+            }
             if esc && self.diff.is_some() {
                 acts.push(Action::CloseDiff);
             } else if esc && self.rebase.is_some() {
@@ -2545,6 +2631,124 @@ impl RepoTab {
         } else if self.search.open && ctx.input(|i| i.modifiers.command && i.key_pressed(Key::F)) {
             self.search.focus = true;
         }
+
+        if free_keys {
+            let (files, diff, up, down, tab, history, blame) = ctx.input(|i| {
+                let alt = i.modifiers.alt
+                    && !i.modifiers.ctrl
+                    && !i.modifiers.shift
+                    && !i.modifiers.mac_cmd;
+                let plain = !i.modifiers.any();
+                let command_shift = i.modifiers.command && i.modifiers.shift && !i.modifiers.alt;
+                (
+                    alt && physical_or_logical_key(i, Key::Num1),
+                    alt && physical_or_logical_key(i, Key::Num2),
+                    plain && i.key_pressed(Key::ArrowUp),
+                    plain && i.key_pressed(Key::ArrowDown),
+                    plain && i.key_pressed(Key::Tab),
+                    command_shift && i.key_pressed(Key::H),
+                    command_shift && i.key_pressed(Key::B),
+                )
+            });
+            let wip = self.selected.is_some_and(|row| self.is_wip(row)) && self.compare.is_none();
+            let has_files = self.has_file_navigation();
+            let switch = tab
+                && has_files
+                && self.diff.is_some()
+                && self.conflict.is_none()
+                && (self.work_keys || self.diff_keys);
+            if switch {
+                std::mem::swap(&mut self.work_keys, &mut self.diff_keys);
+            }
+            // egui also uses arrows and Tab to move widget focus. Leave these keys with
+            // the active pane, otherwise focus can jump to a button after one press.
+            if (self.work_keys && has_files || self.diff_keys && self.diff.is_some())
+                && (up || down || switch)
+            {
+                ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            }
+            if files && has_files {
+                self.work_keys = true;
+                self.diff_keys = false;
+            } else if diff && self.diff.is_some() && self.conflict.is_none() {
+                self.work_keys = false;
+                self.diff_keys = true;
+            }
+            if self.work_keys && wip && (files || up || down || switch) {
+                let list: Vec<_> = self
+                    .work
+                    .conflicted
+                    .iter()
+                    .chain(&self.work.unstaged)
+                    .chain(&self.work.staged)
+                    .cloned()
+                    .collect();
+                let current = match self.diff.as_ref().map(|d| &d.key) {
+                    Some(DiffKey::Work(f)) => Some(f),
+                    _ => self.work_key_file.as_ref(),
+                };
+                if !list.is_empty() {
+                    let index = current.and_then(|f| list.iter().position(|item| item == f));
+                    let next = file_navigation_index(index, list.len(), up, down);
+                    let file = list[next].clone();
+                    self.work_key_file = Some(file.clone());
+                    self.work_scroll_to = Some(file.clone());
+                    let key = DiffKey::Work(file);
+                    if self.diff.as_ref().is_none_or(|d| d.key != key) {
+                        acts.push(Action::OpenDiff(key));
+                    }
+                }
+            }
+            if self.work_keys && !wip && has_files && (files || up || down || switch) {
+                let list = self.visible_detail_files.borrow();
+                let current = self
+                    .diff
+                    .as_ref()
+                    .map(|d| &d.key)
+                    .or(self.detail_key_file.as_ref());
+                if !list.is_empty() {
+                    let index = current.and_then(|key| list.iter().position(|item| item == key));
+                    let next = file_navigation_index(index, list.len(), up, down);
+                    let key = list[next].clone();
+                    self.detail_key_file = Some(key.clone());
+                    self.detail_scroll_to = Some(key.clone());
+                    if self.diff.as_ref().is_none_or(|d| d.key != key) {
+                        acts.push(Action::OpenDiff(key));
+                    }
+                }
+            }
+            if (history || blame) && !egui::Popup::is_any_open(&ctx) {
+                let target = self
+                    .diff
+                    .as_ref()
+                    .and_then(|d| match &d.key {
+                        DiffKey::Work(f) if f.code != 'D' => Some((f.path.clone(), None)),
+                        DiffKey::Commit { hash, path } => Some((path.clone(), Some(hash.clone()))),
+                        DiffKey::Range { to, path, .. } => Some((path.clone(), to.clone())),
+                        _ => None,
+                    })
+                    .or_else(|| {
+                        self.file_view
+                            .as_ref()
+                            .map(|v| (v.path.clone(), v.rev.clone()))
+                    });
+                if let Some((path, rev)) = target {
+                    acts.push(Action::FileView {
+                        path,
+                        rev,
+                        tab: if history {
+                            file_view::FileTab::History
+                        } else {
+                            file_view::FileTab::Blame
+                        },
+                    });
+                    self.work_keys = false;
+                    self.diff_keys = false;
+                }
+            }
+        }
+
+        self.visible_detail_files.borrow_mut().clear();
 
         egui::Panel::top("repo_toolbar")
             .frame(
@@ -2591,6 +2795,8 @@ impl RepoTab {
                 }
             });
 
+        self.work_scroll_to = None;
+        self.detail_scroll_to = None;
         self.dialogs(&ctx, &mut acts);
         for action in acts {
             self.apply(action, &ctx);
@@ -3199,6 +3405,15 @@ fn spawn(tx: &Sender<Msg>, ctx: &egui::Context, job: impl FnOnce() -> Msg + Send
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn file_navigation_moves_and_stops_at_visible_list_edges() {
+        use super::file_navigation_index;
+        assert_eq!(file_navigation_index(None, 3, false, false), 0);
+        assert_eq!(file_navigation_index(None, 3, true, false), 2);
+        assert_eq!(file_navigation_index(Some(0), 3, true, false), 0);
+        assert_eq!(file_navigation_index(Some(0), 3, false, true), 1);
+        assert_eq!(file_navigation_index(Some(2), 3, false, true), 2);
+    }
     #[test]
     fn editors_open_at_a_line_their_own_way() {
         use std::ffi::OsString;

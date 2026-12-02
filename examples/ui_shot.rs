@@ -4,7 +4,7 @@
 //! `cargo run --example ui_shot -- <repo> <out-prefix> [step]...`
 //!
 //! Steps (coordinates in points, window is 1400×860):
-//! `click:x,y`, `dclick:x,y`, `rclick:x,y`, `mclick:x,y` (middle button), `hover:x,y`, `drag:x1,y1,x2,y2`, `press:x,y` / `move:x,y` / `release:x,y` (a drag in parts), `leave` (pointer off the window), `open:path` (a repository in a new tab), `askpass:prompt` (ssh asking, `|` for a new line), `key:Escape`, `ckey:P` (Ctrl/Cmd+key), `cskey:T` (Ctrl/Cmd+Shift+key), `type:text`, `wait:ms`, `shot`.
+//! `click:x,y`, `dclick:x,y`, `rclick:x,y`, `mclick:x,y` (middle button), `hover:x,y`, `drag:x1,y1,x2,y2`, `press:x,y` / `move:x,y` / `release:x,y` (a drag in parts), `leave` (pointer off the window), `open:path` (a repository in a new tab), `askpass:prompt` (ssh asking, `|` for a new line), `key:Escape`, `ckey:P` (Ctrl/Cmd+key), `akey:1` (Alt+key), `cskey:T` (Ctrl/Cmd+Shift+key), `type:text`, `wait:ms`, `shot`.
 //! Each `shot` writes `<out-prefix>-<n>.png`.
 
 use std::time::{Duration, Instant};
@@ -181,6 +181,12 @@ fn main() {
                     harness.key_press(key);
                 }
                 settle(&mut harness, 200);
+            }
+            "akey" => {
+                if let Some(key) = Key::from_name(arg) {
+                    harness.key_press_modifiers(Modifiers::ALT, key);
+                }
+                settle(&mut harness, 300);
             }
             "ckey" => {
                 if let Some(key) = Key::from_name(arg) {

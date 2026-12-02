@@ -125,6 +125,7 @@ so your config, credentials and hooks apply as usual.
   real pseudo-terminal (ConPTY on Windows) with colours, scrollback, mouse selection and copy
   (Ctrl+C with a selection, Ctrl+Shift+C or right-click).
 - Command palette (Ctrl+P): every action and branch, fuzzy matched.
+- Navigate changed files with Alt+1 and ↑/↓; Alt+2 moves to the diff, where ↑/↓ scroll; Tab switches between both panes. Use Ctrl+Shift+H for file history and Ctrl+Shift+B for blame (Cmd on macOS).
 - Manual (F1, or the book in the title bar): what each part does and every keyboard shortcut.
 - Avatars: on a GitHub repository, the authors' GitHub accounts (through `gh` when installed, else
   GitHub's API); on GitLab, the host's avatar API; elsewhere Gravatar (a hash of the email).
