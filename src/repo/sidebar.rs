@@ -286,6 +286,24 @@ impl RepoTab {
                 )));
             }
         }
+        if !b.is_head {
+            let can_update = idle && elsewhere.is_none() && !b.upstream.is_empty();
+            if ui
+                .add_enabled(
+                    can_update,
+                    egui::Button::new(format!("Update {} from upstream", b.name)),
+                )
+                .on_hover_text(
+                    "Fetch the upstream and fast-forward this branch without checking it out",
+                )
+                .on_disabled_hover_text(
+                    "Requires an upstream and a branch not checked out in another worktree",
+                )
+                .clicked()
+            {
+                acts.push(Action::PullBranch(b.name.clone()));
+            }
+        }
         if let Some(current) = self.refs.current.as_deref()
             && !b.is_head
         {

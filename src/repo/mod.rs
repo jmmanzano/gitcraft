@@ -328,6 +328,7 @@ pub(crate) enum Action {
     Commit,
     Fetch,
     Pull,
+    PullBranch(String),
     Push,
     Reload,
     LoadMore,
@@ -2140,6 +2141,40 @@ impl RepoTab {
                 Undo::HeadMove { mode: "--keep" },
                 ctx,
             ),
+            Action::PullBranch(branch) => {
+                let remote_key = format!("branch.{branch}.remote");
+                let merge_key = format!("branch.{branch}.merge");
+                let config = git::run(Some(&self.path), &["config", "--get", &remote_key])
+                    .and_then(|remote| {
+                        git::run(Some(&self.path), &["config", "--get", &merge_key])
+                            .map(|merge| (remote, merge))
+                    });
+                match config {
+                    Ok((remote, merge))
+                        if !remote.trim().is_empty() && merge.trim().starts_with("refs/heads/") =>
+                    {
+                        let refspec = format!("{}:refs/heads/{branch}", merge.trim());
+                        self.run_ops(
+                            &format!("Update {branch}"),
+                            vec![vec![
+                                "fetch".into(),
+                                "--".into(),
+                                remote.trim().into(),
+                                refspec,
+                            ]],
+                            Refresh::All,
+                            plain,
+                            ctx,
+                        );
+                    }
+                    _ => {
+                        self.status = Some((
+                            format!("Cannot update {branch}: no valid upstream configured"),
+                            true,
+                        ))
+                    }
+                }
+            }
             Action::Push => self.push(ctx),
             Action::Reload => self.reload(ctx),
             Action::LoadMore => self.load_more(ctx),
