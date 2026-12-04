@@ -29,6 +29,7 @@ pub(crate) struct FileView {
     pub rev: Option<String>,
     pub tab: FileTab,
     pub history: Option<Result<Vec<FileCommit>, String>>,
+    pub history_loading: bool,
     pub blame: Option<Result<BlameData, String>>,
 }
 
@@ -46,6 +47,7 @@ impl FileView {
             rev,
             tab,
             history: None,
+            history_loading: false,
             blame: None,
         }
     }
@@ -84,6 +86,65 @@ pub(crate) fn load_blame(
 }
 
 impl RepoTab {
+    pub(super) fn window_history_panel(&self, ui: &mut Ui, acts: &mut Vec<Action>) {
+        let t = Tokens::get(ui.ctx());
+        widgets::panel_header(ui, "File history", |_| {});
+        let Some(view) = &self.file_view else { return };
+        let commits = match &view.history {
+            None => {
+                ui.spinner();
+                return;
+            }
+            Some(Err(message)) => {
+                error(ui, message);
+                return;
+            }
+            Some(Ok(commits)) => commits,
+        };
+        if commits.is_empty() {
+            ui.label(crate::i18n::tr("No commits touch this file yet."));
+            return;
+        }
+        let now = git::now();
+        ui.spacing_mut().item_spacing.y = 0.0;
+        egui::ScrollArea::vertical()
+            .id_salt(("window_file_history", &view.path))
+            .auto_shrink(false)
+            .show_rows(ui, 48.0, commits.len(), |ui, range| {
+                for commit in &commits[range] {
+                    let selected = self.diff.as_ref().is_some_and(|diff| {
+                        matches!(&diff.key, DiffKey::Commit { hash, path } if *hash == commit.hash && *path == commit.path)
+                    });
+                    let (rect, response) = ui.allocate_exact_size(
+                        vec2(ui.available_width(), 48.0), Sense::click());
+                    let painter = ui.painter_at(rect);
+                    if selected {
+                        painter.rect_filled(rect, 0.0, t.row_selected);
+                    } else if response.hovered() {
+                        painter.rect_filled(rect, 0.0, t.hover);
+                    }
+                    widgets::avatar(ui, pos2(rect.left() + 21.0, rect.center().y),
+                        10.0, &commit.author, &commit.email);
+                    let text_rect = Rect::from_min_max(
+                        pos2(rect.left() + 40.0, rect.top()),
+                        pos2(rect.right() - 8.0, rect.bottom()));
+                    let text = painter.with_clip_rect(text_rect);
+                    text.text(pos2(text_rect.left(), rect.top() + 15.0), Align2::LEFT_CENTER,
+                        &commit.summary, FontId::proportional(12.5), t.text);
+                    let metadata = format!("{}  ·  {}  ·  {}", commit.author,
+                        crate::i18n::relative_time(commit.time, now),
+                        commit.hash.get(..7).unwrap_or(&commit.hash));
+                    text.text(pos2(text_rect.left(), rect.top() + 33.0), Align2::LEFT_CENTER,
+                        metadata, FontId::proportional(11.0), t.text_dim);
+                    if response.on_hover_text(format!("{}\n{}\n{}", commit.summary, commit.author, commit.path)).clicked() {
+                        acts.push(Action::OpenHistoryDiff(DiffKey::Commit {
+                            hash: commit.hash.clone(), path: commit.path.clone(),
+                        }));
+                    }
+                }
+            });
+    }
+
     pub(super) fn file_view(&mut self, ui: &mut Ui, acts: &mut Vec<Action>) {
         let t = Tokens::get(ui.ctx());
         let Some(view) = &self.file_view else { return };

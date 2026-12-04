@@ -15,7 +15,7 @@ mod sidebar;
 pub(crate) mod widgets;
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
@@ -73,7 +73,8 @@ enum Msg {
     Detail(String, Result<CommitDetail, String>),
     /// The answer to the diff request numbered so (see [`DiffView::next_request`]).
     Diff(u64, Result<diff::DiffData, String>),
-    FileHistory(String, Result<Vec<git::FileCommit>, String>),
+    DiffColors(u64, Vec<Option<highlight::Spans>>),
+    FileHistory(String, Option<String>, Result<Vec<git::FileCommit>, String>),
     Blame(String, Option<String>, Result<file_view::BlameData, String>),
     RebaseCommits {
         onto: String,
@@ -199,6 +200,7 @@ pub(crate) struct DiffView {
     /// The latest read of this diff: only its answer is shown, so a slower answer to an older
     /// read (before the whitespace or whole-file setting changed…) can't replace it.
     request: u64,
+    request_options: git::DiffOptions,
     /// How far down it was scrolled last frame, to jump to the change before or after.
     scroll_y: f32,
 }
@@ -215,6 +217,7 @@ impl DiffView {
             anchor: None,
             text_sel: None,
             request: 0,
+            request_options: git::DiffOptions::default(),
             scroll_y: 0.0,
         }
     }
@@ -322,10 +325,12 @@ pub(crate) enum Action {
     SelectHash(String),
     SelectStash(usize),
     OpenDiff(DiffKey),
+    OpenHistoryDiff(DiffKey),
     FocusWorkFile(StatusFile),
     FocusDetailFile(DiffKey),
     FocusDiff,
     CloseDiff,
+    ToggleDiffWindow,
     Ops {
         label: String,
         ops: Vec<Vec<String>>,
@@ -482,6 +487,10 @@ pub struct RepoTab {
     snapshot_tab: bool,
     snapshot_filter: String,
     diff: Option<DiffView>,
+    /// Recent immutable commit diffs, so revisiting a file does not run Git and colour it again.
+    diff_cache: VecDeque<(DiffKey, git::DiffOptions, diff::DiffData)>,
+    diff_generation: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    diff_window: bool,
     /// Keyboard navigation in the file list and its diff.
     work_keys: bool,
     work_key_file: Option<StatusFile>,
@@ -595,6 +604,9 @@ impl RepoTab {
             snapshot_tab: false,
             snapshot_filter: String::new(),
             diff: None,
+            diff_cache: VecDeque::new(),
+            diff_generation: Default::default(),
+            diff_window: false,
             work_keys: false,
             work_key_file: None,
             work_scroll_to: None,
@@ -938,7 +950,7 @@ impl RepoTab {
         self.detail_error = None;
         self.detail_hash = Some(hash.clone());
         let path = self.path.clone();
-        spawn(&self.tx, ctx, move || {
+        spawn_with_viewport(&self.tx, ctx, self.diff_viewport(), move || {
             let detail = git::commit_detail(&path, &hash);
             Msg::Detail(hash, detail)
         });
@@ -995,6 +1007,8 @@ impl RepoTab {
     /// closes it.
     fn open_diff(&mut self, key: DiffKey, ctx: &egui::Context) {
         if self.diff.as_ref().is_some_and(|d| d.key == key) {
+            self.diff_generation
+                .store(0, std::sync::atomic::Ordering::Relaxed);
             self.diff = None;
             self.conflict = None;
             return;
@@ -1005,7 +1019,25 @@ impl RepoTab {
             }
             _ => None,
         };
-        self.diff = Some(DiffView::new(key));
+        let options = git::DiffOptions {
+            ignore_ws: self.diff_ignore_ws,
+            whole_file: Settings::get(ctx).diff_whole_file,
+        };
+        let cached = self
+            .diff_cache
+            .iter()
+            .position(|(cached, opts, _)| cached == &key && *opts == options)
+            .and_then(|index| self.diff_cache.remove(index));
+        let mut view = DiffView::new(key);
+        if let Some((key, options, data)) = cached {
+            self.diff_generation
+                .store(0, std::sync::atomic::Ordering::Relaxed);
+            view.data = Some(Ok(data.clone()));
+            self.diff_cache.push_back((key, options, data));
+            self.diff = Some(view);
+            return;
+        }
+        self.diff = Some(view);
         self.refresh_diff(ctx);
     }
 
@@ -1013,21 +1045,47 @@ impl RepoTab {
     fn refresh_diff(&mut self, ctx: &egui::Context) {
         let Some(view) = &mut self.diff else { return };
         let request = view.next_request();
+        self.diff_generation
+            .store(request, std::sync::atomic::Ordering::Relaxed);
+        let generation = self.diff_generation.clone();
         let key = view.key.clone();
         let path = self.path.clone();
         let opts = git::DiffOptions {
             ignore_ws: self.diff_ignore_ws,
             whole_file: Settings::get(ctx).diff_whole_file,
         };
+        view.request_options = opts;
         let dark = Tokens::get(ctx).dark();
-        spawn(&self.tx, ctx, move || {
-            let result = diff::load(&path, &key, opts, dark);
-            Msg::Diff(request, result)
+        let tx = self.tx.clone();
+        let repaint = RepaintTargets::new(ctx, self.diff_viewport());
+        std::thread::spawn(move || {
+            let result = diff::load(&path, &key, opts);
+            if generation.load(std::sync::atomic::Ordering::Relaxed) != request {
+                return;
+            }
+            let to_colour = result.as_ref().ok().map(|data| data.lines.clone());
+            if tx.send(Msg::Diff(request, result)).is_err() {
+                return;
+            }
+            repaint.request();
+            if let Some(lines) = to_colour
+                && generation.load(std::sync::atomic::Ordering::Relaxed) == request
+            {
+                let file = match &key {
+                    DiffKey::Commit { path, .. } | DiffKey::Range { path, .. } => path,
+                    DiffKey::Work(file) => &file.path,
+                };
+                let spans = diff::colour(file, &lines, dark);
+                if tx.send(Msg::DiffColors(request, spans)).is_ok() {
+                    repaint.request();
+                }
+            }
         });
     }
 
     /// The theme changed: the open diff is coloured again.
     pub(crate) fn recolor(&mut self, ctx: &egui::Context) {
+        self.diff_cache.clear();
         self.refresh_diff(ctx);
     }
 
@@ -1108,10 +1166,13 @@ impl RepoTab {
         }
         let repo = self.path.clone();
         match tab {
-            file_view::FileTab::History => spawn(&self.tx, ctx, move || {
-                let result = git::file_history(&repo, rev.as_deref(), &path);
-                Msg::FileHistory(path, result)
-            }),
+            file_view::FileTab::History => {
+                self.file_view.as_mut().unwrap().history_loading = true;
+                spawn_with_viewport(&self.tx, ctx, self.diff_viewport(), move || {
+                    let result = git::file_history(&repo, rev.as_deref(), &path);
+                    Msg::FileHistory(path, rev, result)
+                })
+            }
             file_view::FileTab::Blame => {
                 let dark = Tokens::get(ctx).dark();
                 spawn(&self.tx, ctx, move || {
@@ -1120,6 +1181,51 @@ impl RepoTab {
                 })
             }
         }
+    }
+
+    /// Keep a file history available beside the detached diff, following renames as the
+    /// selected history entry changes. Loading it must not close the current diff.
+    fn ensure_window_history(&mut self, ctx: &egui::Context) {
+        let Some(diff) = &self.diff else { return };
+        let (path, rev) = match &diff.key {
+            DiffKey::Commit { hash, path } => (path.clone(), Some(hash.clone())),
+            DiffKey::Work(file) => (file.path.clone(), None),
+            DiffKey::Range { path, to, .. } => (path.clone(), to.clone()),
+        };
+        let matches = self.file_view.as_ref().is_some_and(|view| {
+            view.path == path
+                || view
+                    .history
+                    .as_ref()
+                    .and_then(|h| h.as_ref().ok())
+                    .is_some_and(|history| {
+                        file_view::history_position(history, &diff.key).is_some()
+                    })
+        });
+        if !matches {
+            let diff = self.diff.take();
+            let conflict = self.conflict.take();
+            self.open_file_view(path, rev, file_view::FileTab::History, ctx);
+            self.diff = diff;
+            self.conflict = conflict;
+        } else if self
+            .file_view
+            .as_ref()
+            .is_some_and(|view| view.history.is_none() && !view.history_loading)
+        {
+            let view = self.file_view.as_ref().unwrap();
+            let (path, rev) = (view.path.clone(), view.rev.clone());
+            let diff = self.diff.take();
+            let conflict = self.conflict.take();
+            self.open_file_view(path, rev, file_view::FileTab::History, ctx);
+            self.diff = diff;
+            self.conflict = conflict;
+        }
+    }
+
+    fn diff_viewport(&self) -> Option<egui::ViewportId> {
+        self.diff_window
+            .then(|| egui::ViewportId::from_hash_of(("diff_window", &self.path)))
     }
 
     fn reopen_diff(&mut self, ctx: &egui::Context) {
@@ -1971,11 +2077,13 @@ impl RepoTab {
                     Err(e) => self.status = Some((format!("{label}: {e}"), true)),
                 }
             }
-            Msg::FileHistory(path, result) => {
+            Msg::FileHistory(path, rev, result) => {
                 if let Some(view) = &mut self.file_view
                     && view.path == path
+                    && view.rev == rev
                 {
                     view.history = Some(result);
+                    view.history_loading = false;
                 }
             }
             Msg::Blame(path, rev, result) => {
@@ -1989,6 +2097,26 @@ impl RepoTab {
             Msg::Diff(request, result) => {
                 if let Some(view) = &mut self.diff {
                     view.arrived(request, result);
+                }
+            }
+            Msg::DiffColors(request, spans) => {
+                if let Some(view) = &mut self.diff
+                    && view.request == request
+                    && let Some(Ok(data)) = &mut view.data
+                {
+                    data.spans = spans;
+                    if matches!(view.key, DiffKey::Commit { .. })
+                        && data.lines.len() <= 1000
+                        && data.lines.iter().map(|line| line.raw.len()).sum::<usize>() <= 512 * 1024
+                    {
+                        let options = view.request_options;
+                        self.diff_cache.retain(|(key, _, _)| key != &view.key);
+                        self.diff_cache
+                            .push_back((view.key.clone(), options, data.clone()));
+                        if self.diff_cache.len() > 8 {
+                            self.diff_cache.pop_front();
+                        }
+                    }
                 }
             }
             Msg::Compare(request, result) => {
@@ -2156,6 +2284,20 @@ impl RepoTab {
             Action::SelectHash(hash) => self.goto(&hash, ctx),
             Action::SelectStash(i) => self.select_stash(i, ctx),
             Action::OpenDiff(key) => self.open_diff(key, ctx),
+            Action::OpenHistoryDiff(key) => {
+                if let DiffKey::Commit { hash, .. } = &key {
+                    self.selected = self.index.get(hash).copied();
+                    self.scroll_to = self.selected;
+                    self.stash_view = None;
+                    self.compare = None;
+                    if self.detail_hash.as_deref() != Some(hash) {
+                        self.load_detail(hash.clone(), ctx);
+                    }
+                }
+                if self.diff.as_ref().is_none_or(|view| view.key != key) {
+                    self.open_diff(key, ctx);
+                }
+            }
             Action::FocusWorkFile(file) => {
                 self.work_keys = true;
                 self.diff_keys = false;
@@ -2171,11 +2313,15 @@ impl RepoTab {
                 self.diff_keys = true;
             }
             Action::CloseDiff => {
+                self.diff_generation
+                    .store(0, std::sync::atomic::Ordering::Relaxed);
                 self.work_keys = false;
                 self.diff_keys = false;
                 self.diff = None;
+                self.diff_window = false;
                 self.conflict = None;
             }
+            Action::ToggleDiffWindow => self.diff_window = !self.diff_window,
             Action::Ops {
                 label,
                 ops,
@@ -2359,6 +2505,7 @@ impl RepoTab {
                 settings.set(ctx);
                 self.diff_ignore_ws = ignore_ws;
                 if reload {
+                    self.diff_cache.clear();
                     self.reopen_diff(ctx);
                 }
             }
@@ -2586,6 +2733,35 @@ impl RepoTab {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
+        self.ui_inner(ui, false);
+        if self.diff_window && self.diff.is_some() {
+            let ctx = ui.ctx().clone();
+            self.ensure_window_history(&ctx);
+            let id = self.diff_viewport().unwrap();
+            ctx.show_viewport_immediate(
+                id,
+                egui::ViewportBuilder::default()
+                    .with_title(format!(
+                        "GitCraft — {} — {}",
+                        self.name,
+                        crate::i18n::tr("Differences")
+                    ))
+                    .with_inner_size([1100.0, 750.0])
+                    .with_min_inner_size([900.0, 400.0]),
+                |ctx, _class| {
+                    if ctx.input(|i| i.viewport().close_requested()) {
+                        self.diff_window = false;
+                    } else {
+                        egui::CentralPanel::default().show(ctx, |ui| self.ui_inner(ui, true));
+                    }
+                },
+            );
+        } else if self.diff.is_none() {
+            self.diff_window = false;
+        }
+    }
+
+    fn ui_inner(&mut self, ui: &mut Ui, detached: bool) {
         let ctx = ui.ctx().clone();
         self.poll(&ctx);
         let t = Tokens::get(&ctx);
@@ -2750,28 +2926,42 @@ impl RepoTab {
 
         self.visible_detail_files.borrow_mut().clear();
 
-        egui::Panel::top("repo_toolbar")
-            .frame(
-                egui::Frame::new()
-                    .fill(t.chrome)
-                    .inner_margin(egui::Margin::symmetric(8, 4))
-                    .stroke(egui::Stroke::new(1.0, t.separator)),
-            )
-            .show(ui, |ui| self.toolbar(ui, &mut acts));
         let side = egui::Frame::new().fill(t.card);
-        egui::Panel::left("repo_branches")
-            .resizable(true)
-            .default_size(270.0)
-            .size_range(170.0..=520.0)
-            .frame(side)
-            .show(ui, |ui| self.sidebar(ui, &mut acts));
-        egui::Panel::right("repo_detail")
-            .resizable(true)
-            .default_size(420.0)
-            .size_range(280.0..=900.0)
-            .frame(side)
-            .show(ui, |ui| self.detail_panel(ui, &mut acts));
-        if self.terminal_open {
+        if !detached {
+            egui::Panel::top("repo_toolbar")
+                .frame(
+                    egui::Frame::new()
+                        .fill(t.chrome)
+                        .inner_margin(egui::Margin::symmetric(8, 4))
+                        .stroke(egui::Stroke::new(1.0, t.separator)),
+                )
+                .show(ui, |ui| self.toolbar(ui, &mut acts));
+            egui::Panel::left("repo_branches")
+                .resizable(true)
+                .default_size(270.0)
+                .size_range(170.0..=520.0)
+                .frame(side)
+                .show(ui, |ui| self.sidebar(ui, &mut acts));
+        }
+        if detached {
+            egui::Panel::left("diff_window_changes")
+                .resizable(true)
+                .default_size(230.0)
+                .size_range(160.0..=450.0)
+                .frame(side)
+                .show(ui, |ui| self.window_history_panel(ui, &mut acts));
+        }
+        egui::Panel::right(if detached {
+            "diff_window_detail"
+        } else {
+            "repo_detail"
+        })
+        .resizable(true)
+        .default_size(420.0)
+        .size_range(280.0..=900.0)
+        .frame(side)
+        .show(ui, |ui| self.detail_panel(ui, &mut acts));
+        if self.terminal_open && !detached {
             egui::Panel::bottom("repo_terminal")
                 .resizable(true)
                 .default_size(260.0)
@@ -2786,9 +2976,9 @@ impl RepoTab {
                     self.conflict_view(ui, &mut acts);
                 } else if self.rebase.is_some() {
                     self.rebase_view(ui, &mut acts);
-                } else if self.diff.is_some() {
+                } else if self.diff.is_some() && (detached || !self.diff_window) {
                     self.diff_view(ui, &mut acts);
-                } else if self.file_view.is_some() {
+                } else if self.file_view.is_some() && !detached {
                     self.file_view(ui, &mut acts);
                 } else {
                     self.graph_view(ui, &mut acts);
@@ -2797,7 +2987,15 @@ impl RepoTab {
 
         self.work_scroll_to = None;
         self.detail_scroll_to = None;
-        self.dialogs(&ctx, &mut acts);
+        if !detached {
+            self.dialogs(&ctx, &mut acts);
+        }
+        if detached && !acts.is_empty() {
+            // These actions run after both panes have been drawn. Show the new selection and
+            // loading state immediately, without waiting for a background Git command.
+            ctx.request_repaint();
+            ctx.request_repaint_of(ctx.parent_viewport_id());
+        }
         for action in acts {
             self.apply(action, &ctx);
         }
@@ -3395,12 +3593,47 @@ pub(crate) fn ops(list: &[&[&str]]) -> Vec<Vec<String>> {
 
 /// Runs `job` on a background thread and wakes the UI when its message is sent.
 fn spawn(tx: &Sender<Msg>, ctx: &egui::Context, job: impl FnOnce() -> Msg + Send + 'static) {
+    spawn_with_viewport(tx, ctx, None, job);
+}
+
+fn spawn_with_viewport(
+    tx: &Sender<Msg>,
+    ctx: &egui::Context,
+    additional: Option<egui::ViewportId>,
+    job: impl FnOnce() -> Msg + Send + 'static,
+) {
     let tx = tx.clone();
-    let ctx = ctx.clone();
+    let repaint = RepaintTargets::new(ctx, additional);
     std::thread::spawn(move || {
         let _ = tx.send(job());
-        ctx.request_repaint();
+        repaint.request();
     });
+}
+
+struct RepaintTargets {
+    ctx: egui::Context,
+    viewport: egui::ViewportId,
+    parent: egui::ViewportId,
+    additional: Option<egui::ViewportId>,
+}
+
+impl RepaintTargets {
+    fn new(ctx: &egui::Context, additional: Option<egui::ViewportId>) -> Self {
+        Self {
+            ctx: ctx.clone(),
+            viewport: ctx.viewport_id(),
+            parent: ctx.parent_viewport_id(),
+            additional,
+        }
+    }
+
+    fn request(&self) {
+        self.ctx.request_repaint_of(self.viewport);
+        self.ctx.request_repaint_of(self.parent);
+        if let Some(viewport) = self.additional {
+            self.ctx.request_repaint_of(viewport);
+        }
+    }
 }
 
 #[cfg(test)]

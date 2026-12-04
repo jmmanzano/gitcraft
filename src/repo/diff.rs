@@ -50,6 +50,7 @@ pub struct DiffLine {
 }
 
 /// Everything the view needs, prepared on a background thread.
+#[derive(Clone)]
 pub struct DiffData {
     pub lines: Vec<DiffLine>,
     /// Syntax colours per line (`None` when the file type isn't known).
@@ -100,6 +101,7 @@ impl Pick {
     }
 }
 
+#[derive(Clone)]
 pub struct ImagePair {
     pub old: Option<Arc<[u8]>>,
     pub new: Option<Arc<[u8]>>,
@@ -108,7 +110,7 @@ pub struct ImagePair {
 }
 
 /// Reads and prepares the diff for `key`.
-pub fn load(repo: &Path, key: &DiffKey, opts: DiffOptions, dark: bool) -> Result<DiffData, String> {
+pub fn load(repo: &Path, key: &DiffKey, opts: DiffOptions) -> Result<DiffData, String> {
     let (text, path) = match key {
         DiffKey::Commit { hash, path } => (git::file_diff(repo, hash, path, opts)?, path.clone()),
         DiffKey::Work(file) => (git::work_diff(repo, file, opts)?, file.path.clone()),
@@ -142,35 +144,7 @@ pub fn load(repo: &Path, key: &DiffKey, opts: DiffOptions, dark: bool) -> Result
         None
     };
 
-    // Colour the old and the new side each as one stream, so multi-line constructs work.
-    let mut spans = vec![None; lines.len()];
-    let old_side: Vec<usize> = (0..lines.len())
-        .filter(|&i| matches!(lines[i].kind, Kind::Context | Kind::Del))
-        .collect();
-    let new_side: Vec<usize> = (0..lines.len())
-        .filter(|&i| matches!(lines[i].kind, Kind::Context | Kind::Add))
-        .collect();
-    if let Some(old) = highlight::highlight(
-        &path,
-        old_side.iter().map(|&i| lines[i].text.as_str()),
-        dark,
-    ) {
-        for (k, &i) in old_side.iter().enumerate() {
-            if lines[i].kind == Kind::Del {
-                spans[i] = old.get(k).cloned();
-            }
-        }
-    }
-    if let Some(new) = highlight::highlight(
-        &path,
-        new_side.iter().map(|&i| lines[i].text.as_str()),
-        dark,
-    ) {
-        for (k, &i) in new_side.iter().enumerate() {
-            spans[i] = new.get(k).cloned();
-        }
-    }
-
+    let spans = vec![None; lines.len()];
     let (changed, split) = pair_lines(&lines);
     Ok(DiffData {
         lines,
@@ -181,6 +155,35 @@ pub fn load(repo: &Path, key: &DiffKey, opts: DiffOptions, dark: bool) -> Result
         header,
         partial,
     })
+}
+
+/// Colour both sides after the diff is already visible.
+pub(super) fn colour(path: &str, lines: &[DiffLine], dark: bool) -> Vec<Option<Spans>> {
+    let mut spans = vec![None; lines.len()];
+    let old_side: Vec<usize> = (0..lines.len())
+        .filter(|&i| matches!(lines[i].kind, Kind::Context | Kind::Del))
+        .collect();
+    let new_side: Vec<usize> = (0..lines.len())
+        .filter(|&i| matches!(lines[i].kind, Kind::Context | Kind::Add))
+        .collect();
+    if let Some(old) =
+        highlight::highlight(path, old_side.iter().map(|&i| lines[i].text.as_str()), dark)
+    {
+        for (k, &i) in old_side.iter().enumerate() {
+            if lines[i].kind == Kind::Del {
+                spans[i] = old.get(k).cloned();
+            }
+        }
+    }
+    if let Some(new) =
+        highlight::highlight(path, new_side.iter().map(|&i| lines[i].text.as_str()), dark)
+    {
+        for (k, &i) in new_side.iter().enumerate() {
+            spans[i] = new.get(k).cloned();
+        }
+    }
+
+    spans
 }
 
 fn is_image(path: &str) -> bool {
@@ -673,10 +676,15 @@ impl RepoTab {
                                 || history_keys.0)
                                 && let Some(commit) = commits.get(index + 1)
                             {
-                                acts.push(Action::OpenDiff(DiffKey::Commit {
+                                let key = DiffKey::Commit {
                                     hash: commit.hash.clone(),
                                     path: commit.path.clone(),
-                                }));
+                                };
+                                acts.push(if self.diff_window {
+                                    Action::OpenHistoryDiff(key)
+                                } else {
+                                    Action::OpenDiff(key)
+                                });
                             }
                         });
                         ui.label(
@@ -696,16 +704,29 @@ impl RepoTab {
                                 && let Some(commit) =
                                     index.checked_sub(1).and_then(|i| commits.get(i))
                             {
-                                acts.push(Action::OpenDiff(DiffKey::Commit {
+                                let key = DiffKey::Commit {
                                     hash: commit.hash.clone(),
                                     path: commit.path.clone(),
-                                }));
+                                };
+                                acts.push(if self.diff_window {
+                                    Action::OpenHistoryDiff(key)
+                                } else {
+                                    Action::OpenDiff(key)
+                                });
                             }
                         });
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if icons::small_button(ui, "x", "Close (Esc)").clicked() {
                             acts.push(Action::CloseDiff);
+                        }
+                        let window_tip = if self.diff_window {
+                            "Move differences back to the main window"
+                        } else {
+                            "Open differences in a new window"
+                        };
+                        if icons::small_button(ui, "external-link", window_tip).clicked() {
+                            acts.push(Action::ToggleDiffWindow);
                         }
                         if let DiffKey::Work(file) = &view.key {
                             let (label, args): (&str, Vec<&str>) = match file.area {
@@ -1381,21 +1402,24 @@ const JUMP_CONTEXT: usize = 3;
 
 /// Where to scroll to show the change before (`dir` -1) or after (1) the one at `scroll_y`,
 /// with a few lines above it; `None` when there is none that way.
-fn jump_target(runs: &ChangeRuns, scroll_y: f32, dir: i32) -> Option<f32> {
-    // A removal and the addition right after it are one change.
+fn merged_changes(runs: &ChangeRuns) -> Vec<Range<usize>> {
     let mut all: Vec<Range<usize>> = runs.removed.iter().chain(&runs.added).cloned().collect();
     all.sort_by_key(|r| r.start);
-    let mut starts: Vec<usize> = Vec::new();
-    let mut end = 0;
+    let mut merged: Vec<Range<usize>> = Vec::new();
     for r in all {
-        if starts.is_empty() || r.start > end {
-            starts.push(r.start);
+        if let Some(last) = merged.last_mut().filter(|last| r.start <= last.end) {
+            last.end = last.end.max(r.end);
+        } else {
+            merged.push(r);
         }
-        end = end.max(r.end);
     }
-    let offsets = starts
+    merged
+}
+
+fn jump_target(runs: &ChangeRuns, scroll_y: f32, dir: i32) -> Option<f32> {
+    let offsets = merged_changes(runs)
         .into_iter()
-        .map(|row| row.saturating_sub(JUMP_CONTEXT) as f32 * LINE_H);
+        .map(|range| range.start.saturating_sub(JUMP_CONTEXT) as f32 * LINE_H);
     if dir > 0 {
         offsets.into_iter().find(|y| *y > scroll_y + 1.0)
     } else {
@@ -1693,6 +1717,18 @@ mod tests {
         let runs = change_runs([n, d, d, a, n, both, a].into_iter());
         assert_eq!(runs.removed, vec![1..3, 5..6]);
         assert_eq!(runs.added, vec![3..4, 5..7]);
+        // Adjacent removals and additions are one selectable change, even in split view.
+        assert_eq!(merged_changes(&runs), vec![1..4, 5..7]);
+    }
+
+    #[test]
+    fn colours_can_be_added_after_the_diff_is_parsed() {
+        let lines = parse("@@ -1 +1 @@\n-let value = 1;\n+let value = 2;\n");
+        let spans = colour("example.rs", &lines, true);
+        assert_eq!(spans.len(), lines.len());
+        assert!(spans[0].is_none());
+        assert!(spans[1].as_ref().is_some_and(|s| !s.is_empty()));
+        assert!(spans[2].as_ref().is_some_and(|s| !s.is_empty()));
     }
 
     #[test]
@@ -1891,7 +1927,7 @@ mod tests {
                 whole_file,
                 ..DiffOptions::default()
             };
-            let data = load(&dir, &DiffKey::Work(work(area)), opts, true)?;
+            let data = load(&dir, &DiffKey::Work(work(area)), opts)?;
             assert!(data.partial);
             let chosen = (0..data.lines.len())
                 .filter(|&i| which(&data.lines[i]))
