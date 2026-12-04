@@ -38,7 +38,6 @@ Search file names	Buscar por nombre de archivo
 No matching files	No hay archivos coincidentes
 Changed files	Archivos modificados
 All files	Todos los archivos
-File history	Historial del archivo
 Copy path	Copiar ruta
 Copy name	Copiar nombre
 Copy URL	Copiar URL
@@ -100,6 +99,10 @@ Swap	Intercambiar
 Compare	Comparar
 Changes	Cambios
 No differences	No hay diferencias
+Differences	Diferencias
+File history	Historial del archivo
+Open differences in a new window	Abrir diferencias en una ventana nueva
+Move differences back to the main window	Mover diferencias a la ventana principal
 Select a commit	Selecciona un commit
 No commits yet	Aún no hay commits
 This repository has no commits yet.	Este repositorio aún no tiene commits.
@@ -305,6 +308,7 @@ On a branch's menu, “Changes x adds to main” shows what it changed since the
 Stage, unstage or discard whole files from the right pane; double-click a file to stage or unstage it.	Prepara, saca de preparación o descarta archivos completos desde el panel derecho; haz doble clic en un archivo para prepararlo o sacarlo de preparación.
 In a file's diff, stage, unstage or discard one hunk, or click the lines you want and act on only those.	En el diff de un archivo puedes preparar, sacar de preparación o descartar un bloque, o seleccionar las líneas sobre las que actuar.
 A diff shows only the changes or the whole file, unified or side by side, and remembers both. Drag over its lines to select text and Ctrl+C to copy it; the strip by the scrollbar marks where the changes are, and the arrows (Alt+Up / Alt+Down) jump between them.	El diff muestra los cambios o el archivo completo, unificado o en paralelo, y recuerda ambas opciones. Arrastra para seleccionar texto y usa Ctrl+C para copiarlo; la barra de desplazamiento marca los cambios y las flechas (Alt+Arriba / Alt+Abajo) permiten saltar entre ellos.
+Use the open-in-new-window button in a diff to see the file history on the left and the commit's files on the right. Click a commit to see its changes to the file. Close the window or use the same button to return it to the main window.	Usa el botón para abrir el diff en una ventana nueva y ver el historial del archivo a la izquierda y los archivos del commit a la derecha. Haz clic en un commit para ver sus cambios en el archivo. Cierra la ventana o usa el mismo botón para devolverlo a la ventana principal.
 A commit's files as a list of paths or a tree of folders: the switch above them.	El selector sobre los archivos de un commit permite verlos como lista de rutas o árbol de carpetas.
 Double-click a line of a diff (or right-click it) to open the file in your editor at that line; the <> button opens it at the first change. The editor is set in Settings.	Haz doble clic o clic derecho en una línea del diff para abrir el archivo en el editor en esa línea; el botón <> lo abre en el primer cambio. El editor se elige en Configuración.
 Write the summary and description and commit; amend the last commit; pick the identity you commit as.	Escribe el resumen y la descripción para hacer commit; modifica el último commit o elige la identidad que lo firma.
